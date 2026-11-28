@@ -165,19 +165,35 @@ ok(r.stats.a.hold.games===5 && r.stats.b.hold.games===5, "10ゲームなら5回�
 /* ---------- 配信画面に出すスタッツの表 ---------- */
 /* 得点がまだ1つも無くても行を返すこと。
    返さないと「スタッツを出す」を押しても画面に何も出ず、壊れたように見える。 */
+/* 行の並び順が変わっても壊れないよう、項目名で引く */
+const cell = (rows, label) => rows.find(r => r[0] === label);
 {
   const rows = panelRows([], meta());
-  ok(rows.length===6, "ポイント0件でも6行返す");
+  ok(rows.length===8, "ポイント0件でも8行返す");
   ok(rows.every(r=>r.length===3), "どの行も［項目, A, B］の3つ");
-  ok(rows[0][1]==="–" && rows[0][2]==="–", "0件のときの割合は – になる");
-  ok(rows[5][1]==="0" && rows[5][2]==="0", "0件のときの獲得ポイントは 0");
+  ok(cell(rows,"1stサーブ確率")[1]==="–", "0件のときの割合は – になる");
+  ok(cell(rows,"獲得ポイント")[1]==="0", "0件のときの獲得ポイントは 0");
+  ok(cell(rows,"ダブルフォルト")[1]==="0", "0件のときのダブルフォルトは 0");
 }
 {
   const { recs } = run(["a","a","a","a","b","b","b","b"]);
   const rows = panelRows(recs, meta());
-  ok(rows.length===6, "記録があっても6行");
-  ok(rows[5][1]==="4" && rows[5][2]==="4", "獲得ポイントを数える");
-  ok(panelRows(null, meta()).length===6, "null を渡しても落ちない");
+  ok(rows.length===8, "記録があっても8行");
+  ok(cell(rows,"獲得ポイント")[1]==="4" && cell(rows,"獲得ポイント")[2]==="4", "獲得ポイントを数える");
+  ok(panelRows(null, meta()).length===8, "null を渡しても落ちない");
+  ok(!rows.some(r=>r[0].includes("機会")), "「ブレーク成功 / 機会」はもう使わない");
+  ok(!!cell(rows,"ブレークポイント"), "ブレークポイントの行がある");
+}
+{
+  /* 足した2項目。A は4本すべてキープ、B はダブルフォールト1本で落とす */
+  const { recs } = run(["a","a","a","a","F","F","b","b","b"]);
+  const rows = panelRows(recs, meta());
+  const r = analyse(recs, meta());
+  ok(r.stats.b.serve.df===1, "ダブルフォルトを1本数える");
+  ok(cell(rows,"ダブルフォルト")[1]==="0" && cell(rows,"ダブルフォルト")[2]==="1", "表にダブルフォルトが出る");
+  ok(cell(rows,"サーブ時の得点率")[1]==="100%", "A はサーブ時に全部取っている");
+  /* B のサーブは4本（ダブルフォルトで1本落とし、3本取る）＝75% */
+  ok(cell(rows,"サーブ時の得点率")[2]==="75%", "B のサーブ時の得点率は75%");
 }
 
 /* ---------- サービスエースとサービスポイント ---------- */
@@ -208,11 +224,11 @@ ok(r.stats.a.hold.games===5 && r.stats.b.hold.games===5, "10ゲームなら5回�
 {
   /* 切替が入のときだけ、配信の表に2行増える */
   const { recs } = run(["E","S"]);
-  ok(panelRows(recs, meta({svRec:true})).length===8, "記録するときは8行");
-  ok(panelRows(recs, meta()).length===6, "記録しないときは6行のまま");
+  ok(panelRows(recs, meta({svRec:true})).length===10, "記録するときは10行");
+  ok(panelRows(recs, meta()).length===8, "記録しないときは8行のまま");
   const rows = panelRows(recs, meta({svRec:true}));
-  ok(rows[3][0]==="サービスエース" && rows[3][1]==="1", "エースの行が入る");
-  ok(rows[4][0]==="サービスポイント" && rows[4][1]==="1", "サービスポイントの行が入る");
+  ok(cell(rows,"サービスエース")[1]==="1", "エースの行が入る");
+  ok(cell(rows,"サービスポイント")[1]==="1", "サービスポイントの行が入る");
 }
 {
   /* CSV にも残る */

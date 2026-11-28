@@ -6,7 +6,7 @@
      w   ポイントを取った側 'a' / 'b'
      s   サーバー 'a' / 'b'
      sv  1 … ファーストサーブが入った / 2 … セカンドサーブ
-     df  ダブルフォールトなら true
+     df  ダブルフォルトなら true
      ace サービスエース（相手がラケットに当てられなかった）なら true
      svp サービスポイント（当てたが返せなかった）なら true。ace とは排他
      set 何セット目（0始まり）
@@ -292,7 +292,7 @@ export function dblLabel(meta, team, idx) {
 
 /* 表計算ソフトで開けるように CSV にする */
 export function toCsv(points, meta) {
-  const head = ['順番', '時刻', 'セット', 'ゲーム', 'ポイント', 'サーバー', 'コートサイド', '1st/2nd', 'ダブルフォールト', 'サーブで決着', 'タイブレーク', 'サーブした人', 'リターンした人', '取った側'];
+  const head = ['順番', '時刻', 'セット', 'ゲーム', 'ポイント', 'サーバー', 'コートサイド', '1st/2nd', 'ダブルフォルト', 'サーブで決着', 'タイブレーク', 'サーブした人', 'リターンした人', '取った側'];
   const rows = points.map((p, i) => [
     i + 1,
     new Date(p.t).toLocaleString('ja-JP'),
@@ -327,6 +327,7 @@ export function panelRows(points, meta) {
     ['1stサーブ確率', pc(A.serve.firstPct), pc(B.serve.firstPct)],
     ['1stポイント獲得率', pc(A.serve.firstWonPct), pc(B.serve.firstWonPct)],
     ['2ndポイント獲得率', pc(A.serve.secondWonPct), pc(B.serve.secondWonPct)],
+    ['サーブ時の得点率', pc(A.serve.wonPct), pc(B.serve.wonPct)],
   ];
   /* 記録を取っているときだけ、サーブで決まったポイントの行を足す */
   if (meta && meta.rules && meta.rules.svRec) {
@@ -334,7 +335,8 @@ export function panelRows(points, meta) {
     rows.push(['サービスポイント', String(A.serve.svp), String(B.serve.svp)]);
   }
   rows.push(
-    ['ブレーク成功 / 機会', `${A.bp.converted} / ${A.bp.chances}`, `${B.bp.converted} / ${B.bp.chances}`],
+    ['ダブルフォルト', String(A.serve.df), String(B.serve.df)],
+    ['ブレークポイント', `${A.bp.converted} / ${A.bp.chances}`, `${B.bp.converted} / ${B.bp.chances}`],
     ['サービスキープ率', pc(A.hold.pct), pc(B.hold.pct)],
     ['獲得ポイント', String(A.won), String(B.won)],
   );

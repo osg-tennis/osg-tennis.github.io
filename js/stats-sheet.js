@@ -34,7 +34,7 @@ function buildSheet(r, meta) {
               ['サービスポイント', n(A.serve.svp), n(B.serve.svp), 'high'],
             ]
           : []),
-        ['ダブルフォールト', n(A.serve.df), n(B.serve.df), 'low'],
+        ['ダブルフォルト', n(A.serve.df), n(B.serve.df), 'low'],
         ['サーブを打った数', n(A.serve.total), n(B.serve.total), null],
       ],
     },
@@ -49,7 +49,7 @@ function buildSheet(r, meta) {
     {
       title: 'ブレークとキープ',
       rows: [
-        ['ブレーク成功 / 機会', `${A.bp.converted} / ${A.bp.chances}`, `${B.bp.converted} / ${B.bp.chances}`, null],
+        ['ブレークポイント（成功 / 機会）', `${A.bp.converted} / ${A.bp.chances}`, `${B.bp.converted} / ${B.bp.chances}`, null],
         ['ブレークポイント獲得率', p(A.bp.convPct), p(B.bp.convPct), 'high'],
         ['ブレークポイントセーブ率', p(A.bp.savePct), p(B.bp.savePct), 'high'],
         ['キープ / サービスゲーム', `${A.hold.held} / ${A.hold.games}`, `${B.hold.held} / ${B.hold.games}`, null],
@@ -101,7 +101,7 @@ function buildSheet(r, meta) {
         ...(meta && meta.rules && meta.rules.svRec
           ? [line('エース', v => n(v.serve.ace), 'high'), line('サービスポイント', v => n(v.serve.svp), 'high')]
           : []),
-        line('ダブルフォールト', v => n(v.serve.df), 'low'),
+        line('ダブルフォルト', v => n(v.serve.df), 'low'),
         line('リターン数', v => n(v.ret.faced), null),
         line('リターン獲得', v => p(v.ret.wonPct), 'high'),
         line('デュース側', v => p(v.ret.deucePct), 'high'),

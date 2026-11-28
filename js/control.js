@@ -140,7 +140,7 @@ function render() {
   document.title = `OSG LIVEスコアボード（${courtLabel()}）`;
   $('undo').disabled = !st.hist.length;
   $('fault').classList.toggle('on', !!sc.fault);
-  $('fault').textContent = sc.fault ? 'もう一度押すとダブルフォールト' : 'フォルト（続けて2回でダブルフォールト）';
+  $('fault').textContent = sc.fault ? 'もう一度押すとダブルフォルト' : 'フォルト（続けて2回でダブルフォルト）';
   $('fault').disabled = !!sc.win;
   /* サーブで決まったポイントのボタン。いまサーブしている側の名前を出す */
   $('svRow').hidden = !st.rules.svRec;
@@ -627,7 +627,7 @@ $('ptB').onclick = () => scorePoint('b');
 $('svAce').onclick = () => scorePoint(st.sc.srv, false, 'ace');
 $('svWin').onclick = () => scorePoint(st.sc.srv, false, 'svp');
 
-/* フォルト：1回押すとセカンドサーブ、続けて2回でダブルフォールト（相手に得点） */
+/* フォルト：1回押すとセカンドサーブ、続けて2回でダブルフォルト（相手に得点） */
 $('fault').onclick = () => {
   if (tooEarly() || st.sc.win) return;
   if (!st.sc.fault) {

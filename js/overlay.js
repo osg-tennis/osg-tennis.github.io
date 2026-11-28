@@ -58,7 +58,7 @@ function onChange(key, val) {
   raw[key] = val;
   draw();
   try {
-    localStorage.setItem(CACHE, JSON.stringify({ pub: raw.pub, sc: raw.sc, rules: raw.rules, standby: raw.standby, statsPanel: raw.statsPanel, matchId: raw.matchId }));
+    localStorage.setItem(CACHE, JSON.stringify({ pub: raw.pub, sc: raw.sc, rules: raw.rules, dbl: raw.dbl, standby: raw.standby, statsPanel: raw.statsPanel, matchId: raw.matchId }));
   } catch (e) {
     /* 控えに失敗しても表示には影響しない */
   }
@@ -68,6 +68,7 @@ if (isConfigured) {
   watchSub(court, 'pub', v => onChange('pub', v));
   watchSub(court, 'sc', v => onChange('sc', v));
   watchSub(court, 'rules', v => onChange('rules', v));
+  watchSub(court, 'dbl', v => onChange('dbl', v)); // ダブルスの集計を操作画面と揃えるために要る
   watchSub(court, 'standby', v => onChange('standby', v));
   watchSub(court, 'statsPanel', v => onChange('statsPanel', v));
   watchSub(court, 'matchId', v => onChange('matchId', v));
