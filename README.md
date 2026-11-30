@@ -3,7 +3,25 @@
 テニス日本リーグの YouTube 配信用スコアボード。
 操作画面でスコアを動かすと、配信用ページ（Prism Live Studio のウェブウィジェットに貼る）へ即時に反映される。
 
-公開先： https://osg-tennis.github.io/
+公開先（2つ並行して動いています）
+
+| 公開先 | URL | 位置づけ |
+| --- | --- | --- |
+| Firebase Hosting | https://osg-scoreboard-c9dd5.web.app/ | 本命。Firebase と同じドメインなので、ログイン状態が安定する |
+| GitHub Pages | https://osg-tennis.github.io/ | これまでの公開先。配信ソフトに貼ったURLを入れ替えるまで残してある |
+
+どちらも中身は同じです。配信ソフトのURLを入れ替え終わったら、GitHub Pages は止められます。
+
+## 公開のしかた
+
+GitHub Pages は `git push` で自動更新されます。Firebase Hosting は次のコマンドです
+（ビルドは不要。素のHTMLとESモジュールなので、そのまま配信されます）。
+
+```
+npx firebase-tools deploy --only hosting
+```
+
+セキュリティルールも一緒に出すときは `--only hosting,database` にします。
 
 配信チーム向けの手順は **[使い方.md](使い方.md)** を参照。ここは仕組みの説明。
 

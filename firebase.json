@@ -6,9 +6,12 @@
     "public": ".",
     "ignore": [
       "firebase.json",
-      ".firebaserc",
       "database.rules.json",
       "**/.*",
+      "**/.*/**",
+      ".git/**",
+      ".claude/**",
+      ".firebase/**",
       "**/node_modules/**",
       "tests/**",
       "devserver.py",
@@ -20,14 +23,24 @@
     "trailingSlash": false,
     "headers": [
       {
-        "comment": "ページと処理は毎回確かめてから使う。配信中に古い画面が出ると困るため",
-        "source": "**/*.@(html|js|css|webmanifest|json)",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        "comment": "既定は毎回確かめる。配信中に古い画面が出ると困るため",
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
       },
       {
-        "comment": "画像は変わらないので1日そのまま使ってよい",
+        "comment": "画像だけは変わらないので1日そのまま使ってよい",
         "source": "**/*.@(png|jpg|jpeg|svg|ico|webp)",
-        "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
+          }
+        ]
       }
     ]
   }

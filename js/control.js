@@ -13,7 +13,7 @@ import {
   mountCanvas, renderCanvas, place, fit,
 } from './parts.js';
 import {
-  isConfigured, courtId, watchCourt, watchConnection, writeSub, writeMany, seedIfEmpty,
+  isConfigured, courtId, watchCourt, watchConnection, watchPath, writeSub, writeMany, seedIfEmpty,
   newMatchId, writeMatchMeta, updateMatchMeta, appendPoint, removeLastPoints, watchRoster,
 } from './db.js';
 import { panelRows } from './stats.js';
