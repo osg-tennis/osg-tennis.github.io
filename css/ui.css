@@ -211,3 +211,13 @@ select{appearance:none;
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
 }
+
+/* ログイン状態を保存できない端末で出す帯。
+   黙って毎回ログインを求められると故障にしか見えないので、理由を出す。 */
+.auth-warn{
+  position:sticky;top:0;z-index:60;
+  margin:0;padding:10px 14px;
+  background:rgba(255,214,10,.14);color:var(--u-draft);
+  border-bottom:1px solid rgba(255,214,10,.3);
+  font-size:12.5px;line-height:1.7;font-weight:600;text-align:center;
+}

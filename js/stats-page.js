@@ -3,12 +3,11 @@
    スマホで見ることを前提に、1画面に収まる単位でページを分けている。
    「画像を保存」を押すと、全項目を1枚のPNGにして保存できる（スクショ不要）。 */
 
-import { app, isConfigured, listMatches, readPoints, readMatchMeta } from './db.js';
+import { isConfigured, listMatches, readPoints, readMatchMeta } from './db.js';
 import { renderSheet } from './stats-sheet.js';
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
-  setPersistence, browserLocalPersistence,
-} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+  auth, mountGate,
+} from './auth.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -20,29 +19,12 @@ const shareId = new URLSearchParams(location.search).get('match');
 const shareUrl = id => `${location.origin}${location.pathname}?match=${encodeURIComponent(id)}`;
 
 /* ---------- ログイン ---------- */
-const auth = app ? getAuth(app) : null;
 if (auth) {
-  setPersistence(auth, browserLocalPersistence).catch(() => {});
-  onAuthStateChanged(auth, user => {
-    $('gate').hidden = !!user || !!shareId;
-    if (user && !shareId) { $('pass').value = ''; loadList(); }
+  /* ?match= 付きの共有リンクは、ログインしなくても見られる */
+  mountGate({
+    skip: () => !!shareId,
+    onUser: user => { if (user && !shareId) loadList(); },
   });
-  $('loginForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    $('loginBtn').disabled = true;
-    $('loginErr').textContent = '';
-    try {
-      await signInWithEmailAndPassword(auth, $('email').value.trim(), $('pass').value);
-    } catch (err) {
-      const c = (err && err.code) || '';
-      $('loginErr').textContent = c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')
-        ? 'メールアドレスかパスワードが違います。'
-        : 'ログインできませんでした：' + (err.message || c);
-    } finally {
-      $('loginBtn').disabled = false;
-    }
-  });
-  $('logout').onclick = () => signOut(auth);
 } else {
   $('mlist').innerHTML = '<p class="empty">js/firebase-config.js に Firebase の接続情報が入っていません。</p>';
 }

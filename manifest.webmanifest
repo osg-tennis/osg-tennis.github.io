@@ -1,0 +1,23 @@
+{
+  "name": "OSG LIVE スコアボード",
+  "short_name": "スコアボード",
+  "description": "テニス日本リーグ配信用のスコアボード操作画面",
+  "lang": "ja",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0b",
+  "theme_color": "#0a0a0b",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "操作画面（コートA）", "url": "./control.html?court=A" },
+    { "name": "チーム・選手の名簿", "url": "./teams.html" },
+    { "name": "スコア分析", "url": "./stats.html" }
+  ]
+}

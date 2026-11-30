@@ -13,15 +13,12 @@ import {
   mountCanvas, renderCanvas, place, fit,
 } from './parts.js';
 import {
-  app, isConfigured, courtId, watchCourt, watchConnection, writeSub, writeMany, seedIfEmpty,
+  isConfigured, courtId, watchCourt, watchConnection, writeSub, writeMany, seedIfEmpty,
   newMatchId, writeMatchMeta, updateMatchMeta, appendPoint, removeLastPoints, watchRoster,
 } from './db.js';
 import { panelRows } from './stats.js';
 import { rosterList, pairLabel } from './roster.js';
-import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
-  setPersistence, browserLocalPersistence,
-} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { mountGate } from './auth.js';
 
 const $ = id => document.getElementById(id);
 /* 入力欄の数値を範囲内に収める。0 も有効な値なので || は使わない */
@@ -228,41 +225,16 @@ async function maybeSeed() {
   }
 }
 
-/* ---------- ログイン ---------- */
-const auth = app ? getAuth(app) : null;
-if (auth) {
-  setPersistence(auth, browserLocalPersistence).catch(() => {});
-  onAuthStateChanged(auth, user => {
+/* ---------- ログイン ----------
+   中身は js/auth.js にまとめてある。ここでは
+   「ログインできたら何をするか」だけを渡す。 */
+let onSignedIn = () => {};
+mountGate({
+  onUser: user => {
     signedIn = !!user;
-    $('gate').hidden = signedIn;
-    if (signedIn) { $('loginErr').textContent = ''; $('pass').value = ''; maybeSeed(); }
-  });
-  $('loginForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    $('loginBtn').disabled = true;
-    $('loginErr').textContent = '';
-    try {
-      await signInWithEmailAndPassword(auth, $('email').value.trim(), $('pass').value);
-    } catch (err) {
-      $('loginErr').textContent = loginError(err);
-    } finally {
-      $('loginBtn').disabled = false;
-    }
-  });
-  $('logout').onclick = () => signOut(auth);
-} else {
-  $('gate').hidden = true;
-}
-function loginError(err) {
-  const c = err && err.code || '';
-  if (c.includes('invalid-email')) return 'メールアドレスの形式が正しくありません。';
-  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found'))
-    return 'メールアドレスかパスワードが違います。';
-  if (c.includes('too-many-requests')) return '失敗が続いたため一時的に止められています。少し待ってからもう一度。';
-  if (c.includes('network-request-failed')) return 'ネットワークにつながりません。通信を確認してください。';
-  if (c.includes('operation-not-allowed')) return 'Firebase でメール／パスワードのログインが有効になっていません。';
-  return 'ログインできませんでした：' + (err.message || c);
-}
+    if (signedIn) { maybeSeed(); onSignedIn(); }
+  },
+});
 
 /* いま誰がサーブ／リターンしているかの帯。
    ダブルスのときはペアのどちらかまで出し、その場で直せるようにする。 */
@@ -742,7 +714,7 @@ if (isConfigured) {
     rosterStarted = true;
     watchRoster(raw => { roster = rosterList(raw); renderRoster(); });
   };
-  if (auth) onAuthStateChanged(auth, () => startRoster());
+  onSignedIn = startRoster; // ログインできた時点で読みに行く
   startRoster();
 }
 

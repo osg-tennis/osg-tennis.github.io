@@ -5,14 +5,13 @@
    削除だけは確認を挟む。 */
 
 import {
-  app, isConfigured, watchRoster, watchConnection,
+  isConfigured, watchRoster, watchConnection,
   newRosterId, writeTeam, patchTeam, removeTeam, removePlayer, writeRoster, readRoster,
 } from './db.js';
 import { rosterList, rosterFromCsv, csvFromRoster, buildRoster, SAMPLE_CSV } from './roster.js';
 import {
-  getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut,
-  setPersistence, browserLocalPersistence,
-} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+  auth, mountGate,
+} from './auth.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -51,29 +50,8 @@ function paintConn() {
 }
 
 /* ---------- ログイン ---------- */
-const auth = app ? getAuth(app) : null;
 if (auth) {
-  setPersistence(auth, browserLocalPersistence).catch(() => {});
-  onAuthStateChanged(auth, user => {
-    $('gate').hidden = !!user;
-    if (user) { $('loginErr').textContent = ''; $('pass').value = ''; start(); }
-  });
-  $('loginForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    $('loginBtn').disabled = true;
-    $('loginErr').textContent = '';
-    try {
-      await signInWithEmailAndPassword(auth, $('email').value.trim(), $('pass').value);
-    } catch (err) {
-      const c = (err && err.code) || '';
-      $('loginErr').textContent = c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')
-        ? 'メールアドレスかパスワードが違います。'
-        : 'ログインできませんでした：' + (err.message || c);
-    } finally {
-      $('loginBtn').disabled = false;
-    }
-  });
-  $('logout').onclick = () => signOut(auth);
+  mountGate({ onUser: user => { if (user) start(); } });
 } else {
   $('gate').hidden = true;
   $('tlist').innerHTML = '<p class="empty">js/firebase-config.js に Firebase の接続情報が入っていません。</p>';
