@@ -26,7 +26,7 @@
 
 <!-- ログインするまでスコアは動かせない -->
 <div class="gate" id="gate" hidden>
-  <form id="loginForm" autocomplete="on">
+  <form id="loginForm" autocomplete="on" onsubmit="return false">
     <h2>OSG スコアボード 操作画面</h2>
     <p class="note" id="gateNote">配信チームのメールアドレスとパスワードでログインしてください。</p>
     <label>メールアドレス<input type="email" id="email" autocomplete="username" required></label>

@@ -57,6 +57,23 @@ pre{white-space:pre-wrap;word-break:break-all;background:var(--u-bg-2);
 </section>
 
 <section class="card">
+  <h2>Login<span>ログインが残るか（本番と同じ手順）</span></h2>
+  <p class="note">
+    ここで実際にログインし、そのあと<b>別のページへ行って戻って</b>きます。
+    戻ったときにログインが残っていれば正常、消えていればそれが原因です。
+  </p>
+  <form id="lf" onsubmit="return false">
+    <label>メールアドレス<input type="email" id="lfMail" autocomplete="username"></label>
+    <label>パスワード<input type="password" id="lfPass" autocomplete="current-password"></label>
+    <div class="row">
+      <button type="submit" class="primary" id="lfGo">ログインして確かめる</button>
+      <button type="button" id="lfOut">ログアウト</button>
+    </div>
+  </form>
+  <div class="verdict wait" id="lfResult">まだ試していません</div>
+</section>
+
+<section class="card">
   <h2>Round trip<span>ページを移っても残るか</span></h2>
   <p class="note">
     いちばん大事なテストです。<b>①を押す→②を押す</b>の順に進めてください。
@@ -208,9 +225,48 @@ if (broken.length) {
     + '下の「ページを移っても残るか」も試してください。';
 }
 
+const back = new URLSearchParams(location.search).get('back');
+
+/* ---------- ログインを実際に試す ---------- */
+const showLf = (text, cls) => { const e = $('lfResult'); e.className = 'verdict ' + cls; e.textContent = text; };
+try {
+  const a = await import('./js/auth.js');
+  /* 「ログインしてから往復したか」を覚えておく。
+     試していないのに「消えた」と出すと誤解を招くため。 */
+  const FLAG = 'osg-check-signed';
+  const mem = {
+    get() { try { return localStorage.getItem(FLAG) === '1'; } catch (e) { return sessionStorage.getItem(FLAG) === '1'; } },
+    set() { try { localStorage.setItem(FLAG, '1'); } catch (e) { try { sessionStorage.setItem(FLAG, '1'); } catch (e2) {} } },
+    clear() { try { localStorage.removeItem(FLAG); } catch (e) {} try { sessionStorage.removeItem(FLAG); } catch (e) {} },
+  };
+  if (back === '1') {
+    const u = await a.authReady;
+    if (!mem.get()) showLf('このページでログインを試していないので、判定できません。先にログインしてから②を押してください。', 'wait');
+    else showLf(u ? 'ページを移って戻っても、ログインは残っていました。ここは正常です。'
+                  : 'ページを移って戻ったら、ログインが消えていました。これがループの原因です。',
+                u ? 'good' : 'bad');
+  }
+  $('lf').addEventListener('submit', async () => {
+    $('lfGo').disabled = true;
+    showLf('ログインしています…', 'wait');
+    try {
+      await a.signIn($('lfMail').value, $('lfPass').value);
+      mem.set();
+      showLf('ログインできました。つづけて下の「② 別ページへ行って戻る」を押してください。', 'good');
+    } catch (err) {
+      showLf('ログインできませんでした：' + (err && (err.code || err.message)), 'bad');
+    } finally {
+      $('lfGo').disabled = false;
+      $('lfPass').value = '';
+    }
+  });
+  $('lfOut').onclick = async () => { await a.signOutNow(); mem.clear(); showLf('ログアウトしました。', 'wait'); };
+} catch (e) {
+  showLf('ログインの部品を読み込めませんでした：' + (e.message || e), 'bad');
+}
+
 /* ---------- 往復テスト ---------- */
 const KEY = 'osg-check-mark';
-const back = new URLSearchParams(location.search).get('back');
 function showTrip(text, cls) { const e = $('tripResult'); e.className = 'verdict ' + cls; e.textContent = text; }
 
 $('mark').onclick = () => {

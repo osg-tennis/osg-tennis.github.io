@@ -147,10 +147,9 @@ export async function mountGate({ onUser, skip } = {}) {
     call(user);
   };
 
-  await authReady; // ← 読み戻しを待ってから出す。これをしないと一瞬ちらつく
-  warnIfNotStored();
-  onAuthStateChanged(auth, paint); // 登録した時点で、いまの状態がすぐ1回流れてくる
-
+  /* 送信の受け口を先に付ける。待ってから付けると、その隙に送信されたときに
+     ブラウザが素のまま送ってしまい、ページが再読み込みされて
+     ログイン画面へ戻る（しかもパスワードが URL に残る）。 */
   const form = $('loginForm');
   if (form) {
     form.addEventListener('submit', async e => {
@@ -171,5 +170,17 @@ export async function mountGate({ onUser, skip } = {}) {
   }
   const out = $('logout');
   if (out) out.onclick = () => signOut(auth);
+
+  await authReady; // ← 読み戻しを待ってから出す。待たないとログイン済みでも一瞬ログイン画面が見える
+  warnIfNotStored();
+  onAuthStateChanged(auth, paint); // 登録した時点で、いまの状態がすぐ1回流れてくる
   return auth;
+}
+
+/* 動作チェックのページから使う。ログインそのものを試すため */
+export function signIn(email, pass) {
+  return signInWithEmailAndPassword(auth, String(email == null ? '' : email).trim(), String(pass == null ? '' : pass));
+}
+export function signOutNow() {
+  return signOut(auth);
 }
