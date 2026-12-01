@@ -14,10 +14,11 @@ import {
 } from './parts.js';
 import {
   isConfigured, courtId, watchCourt, watchConnection, watchPath, writeSub, writeMany, seedIfEmpty,
-  newMatchId, writeMatchMeta, updateMatchMeta, appendPoint, removeLastPoints, watchRoster,
+  newMatchId, writeMatchMeta, updateMatchMeta, appendPoint, removeLastPoints, watchRoster, readFixture,
 } from './db.js';
 import { panelRows } from './stats.js';
 import { rosterList, pairLabel } from './roster.js';
+import { fixtureList, fixtureLabel, planToDraft } from './plans.js';
 import { mountGate } from './auth.js';
 
 const $ = id => document.getElementById(id);
@@ -207,6 +208,7 @@ if (isConfigured) {
     setLoaded(true);
     fillForm();
     render();
+    applyPlan();
   });
 } else {
   setLoaded(true); // Firebase 未設定のときは手元だけで動かす
@@ -714,8 +716,49 @@ if (isConfigured) {
     rosterStarted = true;
     watchRoster(raw => { roster = rosterList(raw); renderRoster(); });
   };
-  onSignedIn = startRoster; // ログインできた時点で読みに行く
+  onSignedIn = () => { startRoster(); applyPlan(); }; // ログインできた時点で読みに行く
   startRoster();
+}
+
+/* ---------- 試合予定の読み込み ----------
+   コート一覧から予定を選ぶと control.html?court=A&fx=…&mt=… で開かれる。
+   内容は下書きにだけ入れる。配信に出すかどうかは「配信に反映」で決める。 */
+let planDone = false;
+async function applyPlan() {
+  if (planDone || !loaded || !signedIn) return;
+  const q = new URLSearchParams(location.search);
+  const fx = q.get('fx'), mt = q.get('mt');
+  if (!fx || !mt) { planDone = true; return; }
+  planDone = true;
+  /* 読み込んだあとに再読み込みしても、もう一度入らないようにする */
+  const clean = `${location.pathname}?court=${encodeURIComponent(court)}`;
+  try { history.replaceState(null, '', clean); } catch (e) {}
+
+  try {
+    const raw = await readFixture(fx);
+    const f = raw ? fixtureList({ [fx]: raw })[0] : null;
+    const m = f && f.matches.find(x => x.id === mt);
+    if (!m) { toast('その予定が見つかりませんでした。消された可能性があります。'); return; }
+
+    if ((st.sc.n || 0) > 0 && !confirm(
+      `このコートは試合の途中です（${st.sc.n}ポイント記録済み）。
+`
+      + `「${fixtureLabel(f)} ${m.code}」の内容を下書きに読み込みますか？
+`
+      + 'スコアは消えません。配信の表示も、「配信に反映」を押すまで変わりません。')) return;
+
+    const r = planToDraft(f, m, court, st.draft);
+    st.draft = r.draft;
+    st.rules = r.rules;
+    st.dbl = r.dbl;
+    fillForm();
+    render();
+    send(writeMany(court, { draft: st.draft, rules: st.rules, dbl: st.dbl }));
+    refreshMatchInfo();
+    toast(`予定「${fixtureLabel(f)} ${m.code}」を読み込みました。内容を確かめて「配信に反映」を押してください。`);
+  } catch (err) {
+    toast('予定を読み込めませんでした：' + ((err && err.message) || err));
+  }
 }
 
 /* チーム名から、その名簿のチームを探す（前後の空白は無視） */

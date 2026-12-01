@@ -34,6 +34,7 @@ npx firebase-tools deploy --only hosting
 | `overlay.html?court=A` | 配信用。背景透明・操作UIなし。`pub`・`sc`・`rules` だけを読む |
 | `stats.html` | スコア分析。ログインが必要 |
 | `teams.html` | チーム・選手の名簿。CSV で一括登録できる。ログインが必要 |
+| `plans.html` | 試合予定。対戦カードの下に種目をぶら下げ、コート一覧から選んで操作画面の下書きに入れる |
 
 コートは URL の `?court=` で切り替える（`A`、`B`、…）。大文字に統一され、コートごとにデータは別々。
 

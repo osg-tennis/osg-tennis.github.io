@@ -27,6 +27,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Noto+Sans+JP:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/plans.css">
 <style>
 .hero{padding:var(--u-6) 0 var(--u-2)}
 .hero h1{margin:0 0 var(--u-2);font-size:clamp(26px,5vw,40px);font-weight:900;letter-spacing:-.01em;line-height:1.2}
@@ -56,6 +57,7 @@
     </div>
     <div class="row" style="flex:0 0 auto">
       <a class="btn-wrap" href="teams.html"><button type="button" class="ghost">名簿</button></a>
+      <a class="btn-wrap" href="plans.html"><button type="button" class="ghost">試合予定</button></a>
       <a class="btn-wrap" href="stats.html"><button type="button" class="ghost">スコア分析</button></a>
       <a class="btn-wrap" href="check.html"><button type="button" class="ghost">動作チェック</button></a>
     </div>
@@ -80,7 +82,9 @@
 </div>
 
 <script type="module">
-import { isConfigured, readCourtName } from './js/db.js';
+import { isConfigured, readCourtName, watchFixtures } from './js/db.js';
+import { fixtureList, fixtureLabel, matchLabel } from './js/plans.js';
+import { authReady } from './js/auth.js';
 
 /* 動作チェック（check.html）の往復テスト。ここを経由して戻るだけ */
 if (new URLSearchParams(location.search).get('to') === 'check') {
@@ -97,6 +101,11 @@ for (const c of ['A', 'B']) {
   sec.innerHTML = `
     <h3>COURT ${c}</h3>
     <a class="btn-wrap" href="control.html?court=${c}"><button type="button" class="primary" style="width:100%">操作画面を開く</button></a>
+    <div class="plan-pick" data-pick="${c}" hidden>
+      <p class="sub">用意しておいた試合の内容を入れて開く</p>
+      <select data-sel="${c}" aria-label="コート${c}で開く試合予定"></select>
+      <button type="button" data-open="${c}">この予定で開く</button>
+    </div>
     <div>
       <p class="sub">Prism に貼る配信用URL</p>
       <code class="url">${base}overlay.html?court=${c}</code>
@@ -119,6 +128,44 @@ if (isConfigured) {
     });
   }
 }
+
+/* ---------- 用意しておいた試合予定から開く ----------
+   予定はログインした人だけが読めるので、ログイン済みのときだけ欄を出す。 */
+const COURTS = ['A', 'B'];
+const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+if (isConfigured) {
+  authReady.then(user => {
+    if (!user) return;
+    watchFixtures(raw => {
+      const list = fixtureList(raw).filter(f => f.matches.length);
+      const html = list.map(f =>
+        `<optgroup label="${esc(fixtureLabel(f) || '（名称未設定）')}">`
+        + f.matches.map(m => `<option value="${esc(f.id)}|${esc(m.id)}">${esc(matchLabel(m))}</option>`).join('')
+        + '</optgroup>').join('');
+      for (const c of COURTS) {
+        const wrap = box.querySelector(`[data-pick="${c}"]`);
+        const sel = box.querySelector(`[data-sel="${c}"]`);
+        if (!wrap || !sel) continue;
+        wrap.hidden = !list.length;
+        if (!list.length) continue;
+        const keep = sel.value;
+        sel.innerHTML = '<option value="">（選んでください）</option>' + html;
+        if (keep) sel.value = keep;
+      }
+    });
+  });
+}
+
+box.addEventListener('click', e => {
+  const b = e.target.closest('[data-open]');
+  if (!b) return;
+  const c = b.dataset.open;
+  const sel = box.querySelector(`[data-sel="${c}"]`);
+  const [fx, mt] = String(sel && sel.value || '').split('|');
+  if (!fx || !mt) { sel && sel.focus(); return; }
+  location.href = `control.html?court=${encodeURIComponent(c)}&fx=${encodeURIComponent(fx)}&mt=${encodeURIComponent(mt)}`;
+});
 
 box.addEventListener('click', async e => {
   const b = e.target.closest('[data-copy]');

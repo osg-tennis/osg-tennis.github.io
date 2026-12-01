@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>OSG 試合予定</title>
+<!-- 試合の内容を前もって用意しておくページ。
+     対戦カード（12/7 OSG vs トヨタ）の下に、種目（S1・S2・D）をぶら下げる。
+     用意した内容は、コート一覧から選ぶと操作画面の下書きに入る。 -->
+<meta name="description" content="テニス日本リーグ配信用スコアボードの、試合予定。CSVで一括登録できます。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png" type="image/png">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Noto+Sans+JP:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/teams.css">
+<link rel="stylesheet" href="css/plans.css">
+</head>
+<body>
+
+<div class="gate" id="gate" hidden>
+  <form id="loginForm" autocomplete="on" onsubmit="return false">
+    <h2>試合予定</h2>
+    <p class="note" id="gateNote">配信チームのメールアドレスとパスワードでログインしてください。</p>
+    <label>メールアドレス<input type="email" id="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label>パスワード<input type="password" id="pass" autocomplete="current-password" required></label>
+    <p class="err" id="loginErr" role="alert"></p>
+    <button class="primary" type="submit" id="loginBtn">ログイン</button>
+    <p class="note"><a href="login.html">入力欄を触ると画面が消えるときは、軽い画面でログイン</a></p>
+    <p class="note"><a href="check.html">ログインがうまくいかないときは、動作チェックを開く</a></p>
+  </form>
+</div>
+
+<div class="shell" id="app">
+
+  <header class="top">
+    <div class="brand">
+      <span class="tally">LIVE</span>
+      <h1>試合予定</h1>
+    </div>
+    <span class="state" id="conn"><b></b><span>読み込み中…</span></span>
+    <div class="row" style="flex:0 0 auto">
+      <a class="btn-wrap" href="index.html"><button type="button" class="ghost">コート一覧へ</button></a>
+      <a class="btn-wrap" href="teams.html"><button type="button" class="ghost">名簿</button></a>
+      <button type="button" class="ghost" id="logout">ログアウト</button>
+    </div>
+  </header>
+
+  <p class="lead">
+    試合の内容を前もって入れておくと、当日は<b>コート一覧から選ぶだけ</b>で操作画面に入ります。
+    大会名と団体戦の結果は<b>対戦カードで共通</b>なので、1度入れれば全種目で使えます。
+    入力した内容は<b>その場で保存</b>されます。
+  </p>
+
+  <div class="layout">
+
+    <!-- ============ 左：対戦カード一覧 ============ -->
+    <section class="card side">
+      <h2>Fixtures<span>対戦カード</span><span class="chip" id="fxCount"></span></h2>
+      <div class="tlist" id="flist"><p class="empty">読み込み中…</p></div>
+      <button type="button" class="primary" id="addFx">＋ 対戦カードを追加</button>
+    </section>
+
+    <!-- ============ 右：選んだカードの中身 ============ -->
+    <div class="main">
+
+      <section class="card" id="detail">
+        <p class="empty">左の一覧から対戦カードを選んでください。</p>
+      </section>
+
+      <section class="card">
+        <h2>CSV<span>まとめて登録する</span></h2>
+        <p class="note">
+          Excel で表を作って CSV 形式で保存し、ここで読み込むと一括登録できます。
+          列は左から <b>日付 / 大会名 / チームA / チームB / 種目 / 表示名 / 選手A / 選手B / セット数 / ゲーム数 / ノーアド</b> の順です。
+          <b>日付とチーム名が同じ行は、1つの対戦カードにまとまります。</b>
+        </p>
+        <div class="row">
+          <button type="button" class="ghost" id="sampleCsv">見本CSVをダウンロード</button>
+          <button type="button" class="ghost" id="exportCsv">いまの予定をCSVで保存</button>
+        </div>
+        <label>取り込み方法<select id="impMode">
+          <option value="add">いまの予定に追加する（同じ種目は重複させない）</option>
+          <option value="replace">いまの予定を全部消して入れ替える</option>
+        </select></label>
+        <label class="file">
+          <span class="fake-btn">CSVファイルを選ぶ</span>
+          <input type="file" id="csvFile" accept=".csv,text/csv" hidden>
+        </label>
+        <div id="impBox" hidden></div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<datalist id="dlTeams"></datalist>
+<datalist id="dlPlayers"></datalist>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/plans-page.js"></script>
+</body>
+</html>

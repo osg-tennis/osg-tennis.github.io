@@ -1,0 +1,40 @@
+/* 試合予定（plans.html）だけの見た目。
+   土台は名簿ページ（css/teams.css）と同じものを使い、ここでは種目カードだけ足す。 */
+
+/* 左の一覧。日付とチーム名を2行で出す */
+.tlist button .fx{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;text-align:left}
+.tlist button .fx .d{font-family:var(--u-f-num);font-size:12px;font-weight:700;color:var(--u-faint);letter-spacing:.02em}
+.tlist button .fx .t{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* カードの見出し部分 */
+.fx-head{display:grid;grid-template-columns:150px minmax(0,1fr);gap:var(--u-3)}
+@media (max-width:620px){ .fx-head{grid-template-columns:1fr} }
+
+/* 種目ひとつぶん */
+.mt{
+  background:var(--u-bg-2);border:1px solid var(--u-line-soft);border-radius:var(--u-r);
+  padding:var(--u-3);display:flex;flex-direction:column;gap:var(--u-2);
+}
+.mt + .mt{margin-top:var(--u-2)}
+.mt-top{display:grid;grid-template-columns:76px minmax(0,1fr) 44px;gap:var(--u-2);align-items:end}
+.mt-who{display:grid;grid-template-columns:1fr 1fr;gap:var(--u-2)}
+.mt-dbl{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--u-2)}
+@media (max-width:620px){
+  .mt-who,.mt-dbl{grid-template-columns:1fr 1fr}
+}
+.mt-opt{display:flex;flex-wrap:wrap;gap:var(--u-3);align-items:center}
+.mt-opt .chk{min-height:32px}
+.mt .del{
+  min-height:40px;padding:0;--b-bg:transparent;--b-ink:var(--u-faint);--b-line:transparent;font-size:18px;
+}
+.mt .del:hover{--b-bg:rgba(255,69,58,.14);--b-ink:#ff8a80}
+.mt .code input{text-transform:uppercase;font-family:var(--u-f-num);font-weight:700}
+
+.mt-legend{font-size:11.5px;color:var(--u-faint);line-height:1.7;margin:0}
+
+/* コート一覧（index.html）で予定を選ぶところ */
+.plan-pick{display:flex;flex-direction:column;gap:var(--u-2)}
+/* display を指定しているので、hidden を効かせるには書いておく必要がある */
+.plan-pick[hidden]{display:none}
+.plan-pick select{width:100%}
+.plan-pick .note{margin:0}
