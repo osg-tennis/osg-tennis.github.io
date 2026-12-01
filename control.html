@@ -12,8 +12,6 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <meta name="theme-color" content="#0a0a0b">
 <!-- ホーム画面から開いたときも、Safari のタブと同じように動かすための指定 -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="スコアボード">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,7 +27,7 @@
   <form id="loginForm" autocomplete="on" onsubmit="return false">
     <h2>OSG スコアボード 操作画面</h2>
     <p class="note" id="gateNote">配信チームのメールアドレスとパスワードでログインしてください。</p>
-    <label>メールアドレス<input type="email" id="email" autocomplete="username" required></label>
+    <label>メールアドレス<input type="email" id="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label>パスワード<input type="password" id="pass" autocomplete="current-password" required></label>
     <p class="err" id="loginErr" role="alert"></p>
     <button class="primary" type="submit" id="loginBtn">ログイン</button>

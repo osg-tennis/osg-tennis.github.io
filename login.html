@@ -17,8 +17,6 @@
        ・CSS を外から読まない（下に直接書く）
        ・Firebase はログインの部品だけ読む（データベースは読まない）
      としてある。ログインが済んだら、元のページへ戻す。 -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
@@ -46,7 +44,7 @@ button:disabled{opacity:.5}
   <h1>OSG スコアボード</h1>
   <p>配信チームのメールアドレスとパスワードでログインしてください。
      ログインできたら、元の画面へ自動で戻ります。</p>
-  <label>メールアドレス<input type="email" id="email" autocomplete="username" inputmode="email" required></label>
+  <label>メールアドレス<input type="email" id="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" required></label>
   <label>パスワード<input type="password" id="pass" autocomplete="current-password" required></label>
   <p class="err" id="err" role="alert"></p>
   <button type="submit" id="go">ログイン</button>
