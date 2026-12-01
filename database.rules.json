@@ -44,6 +44,13 @@
         ".read": true,
         ".write": "auth != null"
       }
+    },
+    "fixtures": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$fixtureId": {
+        ".validate": "newData.hasChild('teams')"
+      }
     }
   }
 }

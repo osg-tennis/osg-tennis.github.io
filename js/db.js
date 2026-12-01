@@ -185,3 +185,40 @@ export function removePlayer(teamId, playerId) {
 export function writeRoster(data) {
   return set(ref(db, 'roster'), data);
 }
+
+/* ---------- 試合予定（対戦カードと種目） ----------
+   fixtures/{カードID} = { date, name, teams, results, order, matches:{...} }
+   名簿と同じく、ログインした人だけが読み書きできる。 */
+
+export function watchFixtures(cb) {
+  return onValue(ref(db, 'fixtures'), snap => cb(snap.val()), err => console.error('[db] 試合予定の読み込みに失敗', err));
+}
+export async function readFixtures() {
+  const snap = await get(ref(db, 'fixtures'));
+  return snap.val() || {};
+}
+export async function readFixture(id) {
+  const snap = await get(ref(db, `fixtures/${id}`));
+  return snap.val();
+}
+export function newFixtureId() {
+  return push(ref(db, 'fixtures')).key;
+}
+export function newPlanMatchId(fixtureId) {
+  return push(ref(db, `fixtures/${fixtureId}/matches`)).key;
+}
+export function writeFixture(id, data) {
+  return set(ref(db, `fixtures/${id}`), data);
+}
+export function patchFixture(id, patch) {
+  return update(ref(db, `fixtures/${id}`), patch);
+}
+export function removeFixture(id) {
+  return remove(ref(db, `fixtures/${id}`));
+}
+export function removeMatch(fixtureId, matchId) {
+  return remove(ref(db, `fixtures/${fixtureId}/matches/${matchId}`));
+}
+export function writeFixtures(data) {
+  return set(ref(db, 'fixtures'), data);
+}
