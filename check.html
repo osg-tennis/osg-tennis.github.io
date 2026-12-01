@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>動作チェック</title>
+<!-- iPad などで「ログインが外れる」ときに、その端末自身に原因を調べさせるページ。
+     ここだけはログイン不要で開ける（調べるだけで、何も書き換えない）。 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/ui.css">
+<style>
+body{padding:16px;max-width:760px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}
+.lead{margin:0 0 16px;font-size:13px;line-height:1.8;color:var(--u-mute)}
+.rows{display:flex;flex-direction:column;gap:0;margin:0 0 var(--u-4)}
+.r{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:baseline;
+   padding:11px 2px;border-bottom:1px solid var(--u-line-soft);font-size:14px}
+.r:last-child{border-bottom:0}
+.r .m{font-size:17px;line-height:1;text-align:center}
+.r .k{font-weight:600}
+.r .v{text-align:right;color:var(--u-mute);font-size:13px;
+      overflow-wrap:anywhere;max-width:16em}
+.ng .k,.ng .v{color:#ff8a80}
+.ok .m{color:var(--u-accent)}
+.ng .m{color:#ff8a80}
+.wa .m{color:var(--u-draft)} .wa .k,.wa .v{color:var(--u-draft)}
+.verdict{padding:14px;border-radius:var(--u-r);margin:0 0 var(--u-4);
+  font-size:14px;line-height:1.8;font-weight:600}
+.verdict.good{background:rgba(216,242,74,.12);color:var(--u-accent)}
+.verdict.bad{background:rgba(255,69,58,.14);color:#ff8a80}
+.verdict.wait{background:var(--u-card-2);color:var(--u-mute)}
+pre{white-space:pre-wrap;word-break:break-all;background:var(--u-bg-2);
+    padding:12px;border-radius:var(--u-r);font-size:11.5px;line-height:1.6;color:var(--u-mute)}
+.row{display:flex;gap:var(--u-3);flex-wrap:wrap;margin-bottom:var(--u-4)}
+</style>
+</head>
+<body>
+
+<h1>動作チェック</h1>
+<p class="lead">
+  この端末でログイン状態を保存できるかを調べます。<b>何も書き換えません。</b>
+  終わったら「結果をコピー」を押して、そのまま貼って送ってください。
+</p>
+
+<div class="verdict wait" id="verdict">調べています…</div>
+
+<section class="card">
+  <h2>Result<span>調べた結果</span></h2>
+  <div class="rows" id="rows"></div>
+</section>
+
+<section class="card">
+  <h2>Round trip<span>ページを移っても残るか</span></h2>
+  <p class="note">
+    いちばん大事なテストです。<b>①を押す→②を押す</b>の順に進めてください。
+    ②でページが切り替わり、自動でここへ戻ってきます。
+  </p>
+  <div class="row">
+    <button type="button" class="primary" id="mark">① 目印を書き込む</button>
+    <button type="button" id="go">② 別ページへ行って戻る</button>
+  </div>
+  <div class="verdict wait" id="tripResult">まだ試していません</div>
+</section>
+
+<section class="card">
+  <h2>Detail<span>貼り付け用</span></h2>
+  <div class="row"><button type="button" class="primary" id="copy">結果をコピー</button></div>
+  <pre id="raw">…</pre>
+</section>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const facts = {};
+const rows = [];
+
+function add(state, key, value) {
+  rows.push({ state, key, value });
+  facts[key] = value;
+}
+
+/* ---------- どこで、どう開いているか ---------- */
+add('ok', '開いているURL', location.host);
+const standalone = window.navigator.standalone === true
+  || window.matchMedia('(display-mode: standalone)').matches;
+add(standalone ? 'ok' : 'wa', 'ホーム画面アプリとして開いている', standalone ? 'はい' : 'いいえ（ブラウザのタブ）');
+add('ok', '端末', navigator.userAgent.replace(/^Mozilla\/5\.0 \(/, '').slice(0, 80));
+
+/* ---------- 保存できるか ---------- */
+function tryLocalStorage() {
+  try {
+    const k = '__check__';
+    localStorage.setItem(k, '1');
+    const ok = localStorage.getItem(k) === '1';
+    localStorage.removeItem(k);
+    return ok ? '使える' : '書けるが読めない';
+  } catch (e) { return '使えない（' + (e.name || e.message) + '）'; }
+}
+const ls = tryLocalStorage();
+add(ls === '使える' ? 'ok' : 'ng', 'localStorage', ls);
+
+async function tryIndexedDB() {
+  try {
+    if (!self.indexedDB) return '見当たらない';
+    await new Promise((res, rej) => {
+      const req = indexedDB.open('osg-check', 1);
+      const t = setTimeout(() => rej(new Error('応答なし')), 4000);
+      req.onsuccess = () => { clearTimeout(t); try { req.result.close(); } catch (e) {} res(); };
+      req.onerror = () => { clearTimeout(t); rej(req.error || new Error('開けない')); };
+      req.onblocked = () => { clearTimeout(t); rej(new Error('ふさがれている')); };
+    });
+    try { indexedDB.deleteDatabase('osg-check'); } catch (e) {}
+    return '使える';
+  } catch (e) { return '使えない（' + (e.name || e.message) + '）'; }
+}
+const idb = await tryIndexedDB();
+add(idb === '使える' ? 'ok' : 'ng', 'IndexedDB', idb);
+
+function tryCookie() {
+  try {
+    document.cookie = '__check__=1; SameSite=Lax; path=/';
+    const ok = document.cookie.includes('__check__=1');
+    document.cookie = '__check__=; Max-Age=0; path=/';
+    return ok ? '使える' : '使えない（ブロックされています）';
+  } catch (e) { return '使えない'; }
+}
+const ck = tryCookie();
+add(ck === '使える' ? 'ok' : 'ng', 'Cookie', ck);
+
+/* 空き容量。0 だとプライベートモードのことが多い */
+try {
+  if (navigator.storage && navigator.storage.estimate) {
+    const q = await navigator.storage.estimate();
+    const mb = Math.round((q.quota || 0) / 1048576);
+    add(mb > 1 ? 'ok' : 'ng', '保存できる容量', mb > 1 ? mb + ' MB' : 'ほぼ0（プライベートモードの可能性）');
+  }
+} catch (e) {}
+
+/* ---------- 通信が塞がれていないか ----------
+   会社の端末だと、機能制限やフィルタで特定の行き先だけ止められていることがある。
+   その場合 Firebase の読み込み自体が失敗し、画面が真っ白になる。 */
+async function reach(url) {
+  try {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), 7000);
+    await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: c.signal });
+    clearTimeout(t);
+    return '届く';
+  } catch (e) { return '届かない（' + (e.name === 'AbortError' ? '時間切れ' : e.name || e.message) + '）'; }
+}
+const DB = 'osg-scoreboard-c9dd5-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+const sdk = await reach('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js');
+add(sdk === '届く' ? 'ok' : 'ng', 'Firebase の部品（gstatic.com）', sdk);
+
+const rest = await reach(`https://${DB}/courts/A.json?shallow=true`);
+add(rest === '届く' ? 'ok' : 'ng', 'データベース（HTTPS）', rest);
+
+/* SDK は WebSocket で通信する。HTTPS が通っても、ここだけ塞がれることがある */
+const ws = await new Promise(resolve => {
+  try {
+    const sock = new WebSocket(`wss://${DB}/.ws?v=5&ns=osg-scoreboard-c9dd5-default-rtdb`);
+    const t = setTimeout(() => { try { sock.close(); } catch (e) {} resolve('つながらない（時間切れ）'); }, 7000);
+    sock.onopen = () => { clearTimeout(t); try { sock.close(); } catch (e) {} resolve('つながる'); };
+    sock.onerror = () => { clearTimeout(t); resolve('つながらない（拒否）'); };
+  } catch (e) { resolve('つながらない（' + (e.name || e.message) + '）'); }
+});
+add(ws === 'つながる' ? 'ok' : 'ng', 'データベース（WebSocket）', ws);
+
+const font = await reach('https://fonts.googleapis.com/css2?family=Noto+Sans+JP&display=swap');
+add(font === '届く' ? 'ok' : 'wa', '書体（fonts.googleapis.com）', font);
+
+/* ---------- Firebase のログイン ---------- */
+let authInfo = '確かめられませんでした';
+try {
+  const a = await import('./js/auth.js');
+  const user = await a.authReady;
+  authInfo = a.storageUsed || 'なし';
+  add(authInfo === 'memory' || !authInfo ? 'ng' : 'ok', 'ログイン情報の保存先',
+    authInfo === 'indexedDB' ? 'IndexedDB' : authInfo === 'localStorage' ? 'localStorage'
+    : 'メモリのみ（移動すると消えます）');
+  add(user ? 'ok' : 'wa', 'いまログインしているか', user ? 'している' : 'していない');
+  facts['ログイン中'] = !!user;
+} catch (e) {
+  add('ng', 'ログイン情報の保存先', '確かめられない（' + (e.message || e) + '）');
+}
+
+/* ---------- 画面に出す ---------- */
+$('rows').innerHTML = rows.map(r =>
+  `<div class="r ${r.state}"><span class="m">${r.state === 'ok' ? '✓' : r.state === 'ng' ? '✕' : '！'}</span>` +
+  `<span class="k">${r.key}</span><span class="v">${String(r.value)}</span></div>`).join('');
+
+const broken = rows.filter(r => r.state === 'ng');
+const v = $('verdict');
+if (broken.length) {
+  v.className = 'verdict bad';
+  v.textContent = 'この端末は「' + broken.map(r => r.key).join('」「') + '」が使えません。'
+    + 'そのためログイン状態を保存できず、ページを移るたびにログイン画面へ戻ります。';
+} else {
+  v.className = 'verdict good';
+  v.textContent = '保存のしくみはすべて使えています。この端末でログインが外れるなら、別の原因です。'
+    + '下の「ページを移っても残るか」も試してください。';
+}
+
+/* ---------- 往復テスト ---------- */
+const KEY = 'osg-check-mark';
+const back = new URLSearchParams(location.search).get('back');
+function showTrip(text, cls) { const e = $('tripResult'); e.className = 'verdict ' + cls; e.textContent = text; }
+
+$('mark').onclick = () => {
+  const stamp = String(Date.now());
+  let wrote = [];
+  try { localStorage.setItem(KEY, stamp); wrote.push('localStorage'); } catch (e) {}
+  try { sessionStorage.setItem(KEY, stamp); wrote.push('sessionStorage'); } catch (e) {}
+  sessionStorage.__stamp = stamp;
+  showTrip(wrote.length ? '目印を書きました（' + wrote.join('・') + '）。次に②を押してください。'
+                        : '目印を書けませんでした。保存がまったくできない状態です。',
+           wrote.length ? 'wait' : 'bad');
+};
+
+$('go').onclick = () => { location.href = 'index.html?to=check'; };
+
+if (back === '1') {
+  let found = null;
+  try { found = localStorage.getItem(KEY); } catch (e) {}
+  showTrip(found ? '残っていました。ページを移っても保存は消えていません。'
+                 : '消えていました。ページを移ると保存が失われる状態です。これがループの原因です。',
+           found ? 'good' : 'bad');
+  facts['往復しても残るか'] = !!found;
+}
+
+/* ---------- コピー ---------- */
+const text = Object.entries(facts).map(([k, v]) => `${k}: ${v}`).join('\n');
+$('raw').textContent = text;
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'コピーしました'; }
+  catch (e) {
+    const r = document.createRange(); r.selectNodeContents($('raw'));
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    $('copy').textContent = '選択しました。長押しでコピーしてください';
+  }
+};
+</script>
+</body>
+</html>

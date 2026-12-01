@@ -83,6 +83,11 @@
 <script type="module">
 import { isConfigured, readCourtName } from './js/db.js';
 
+/* 動作チェック（check.html）の往復テスト。ここを経由して戻るだけ */
+if (new URLSearchParams(location.search).get('to') === 'check') {
+  location.replace('check.html?back=1');
+}
+
 const box = document.getElementById('courts');
 const base = location.href.replace(/\/[^/]*$/, '/');
 
