@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>ログイン</title>
+<!-- ログインだけをする、できるだけ軽いページ。
+
+     iPad のホーム画面アプリ（スタンドアロン）では、入力欄を触って
+     キーボードや自動入力が出たときに、WebView ごと作り直されることがある。
+     そうなると最初のページに戻るため、「真っ白になってログイン画面へ戻る」
+     という症状になる。重いページほど起きやすい。
+
+     そこでこのページは
+       ・書体を読み込まない（Google Fonts を使わない）
+       ・CSS を外から読まない（下に直接書く）
+       ・Firebase はログインの部品だけ読む（データベースは読まない）
+     としてある。ログインが済んだら、元のページへ戻す。 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#0a0a0b;color:#f2f2f3;
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+body{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:20px}
+form{width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:19px;font-weight:700}
+p{margin:0;font-size:13px;line-height:1.8;color:#9a9a9f}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#c8c8cc}
+input{font-size:17px;padding:14px;border-radius:12px;border:1px solid #2a2a2e;
+  background:#151517;color:#f2f2f3;width:100%}
+input:focus{outline:2px solid #d8f24a;outline-offset:1px}
+button{font-size:16px;font-weight:700;padding:15px;border-radius:12px;border:0;
+  background:#d8f24a;color:#0a0a0b;width:100%}
+button:disabled{opacity:.5}
+.err{min-height:1.4em;font-size:13px;font-weight:600;color:#ff8a80}
+.alt{font-size:13px;color:#9a9a9f;text-align:center}
+.alt a{color:#d8f24a}
+</style>
+</head>
+<body>
+<form id="f" autocomplete="on" onsubmit="return false">
+  <h1>OSG スコアボード</h1>
+  <p>配信チームのメールアドレスとパスワードでログインしてください。
+     ログインできたら、元の画面へ自動で戻ります。</p>
+  <label>メールアドレス<input type="email" id="email" autocomplete="username" inputmode="email" required></label>
+  <label>パスワード<input type="password" id="pass" autocomplete="current-password" required></label>
+  <p class="err" id="err" role="alert"></p>
+  <button type="submit" id="go">ログイン</button>
+  <p class="alt"><a href="index.html">ログインせずにコート一覧へ</a></p>
+</form>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
+import {
+  getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+  setPersistence, indexedDBLocalPersistence, browserLocalPersistence,
+} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import { firebaseConfig } from './js/firebase-config.js';
+
+const $ = id => document.getElementById(id);
+const auth = getAuth(initializeApp(firebaseConfig));
+
+/* 戻り先。外のサイトへ飛ばされないよう、同じ場所のページだけ許す */
+const asked = new URLSearchParams(location.search).get('next') || 'index.html';
+const next = /^[A-Za-z0-9_-]+\.html(\?[^#]*)?$/.test(asked) ? asked : 'index.html';
+
+/* 落ちて戻されても打ち直さずに済むよう、メールアドレスだけ控えておく */
+const MAIL = 'osg-last-mail';
+try { $('email').value = localStorage.getItem(MAIL) || ''; } catch (e) {}
+$('email').addEventListener('change', () => {
+  try { localStorage.setItem(MAIL, $('email').value.trim()); } catch (e) {}
+});
+
+(async () => {
+  for (const mode of [indexedDBLocalPersistence, browserLocalPersistence]) {
+    try { await setPersistence(auth, mode); break; } catch (e) {}
+  }
+  onAuthStateChanged(auth, user => { if (user) location.replace(next); });
+})();
+
+$('f').addEventListener('submit', async () => {
+  $('go').disabled = true;
+  $('err').textContent = '';
+  try {
+    try { localStorage.setItem(MAIL, $('email').value.trim()); } catch (e) {}
+    await signInWithEmailAndPassword(auth, $('email').value.trim(), $('pass').value);
+    location.replace(next);
+  } catch (err) {
+    const c = (err && err.code) || '';
+    $('err').textContent =
+      c.includes('invalid-email') ? 'メールアドレスの形式が正しくありません。'
+      : c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')
+        ? 'メールアドレスかパスワードが違います。'
+      : c.includes('too-many-requests') ? '失敗が続いたため一時的に止められています。少し待ってからもう一度。'
+      : c.includes('network-request-failed') ? 'ネットワークにつながりません。'
+      : 'ログインできませんでした：' + (err.message || c);
+    $('go').disabled = false;
+  }
+});
+</script>
+</body>
+</html>

@@ -122,6 +122,26 @@ function warnIfNotStored() {
   document.body.prepend(el);
 }
 
+/* ホーム画面アプリ（スタンドアロン）として開かれているか */
+export const isStandalone = () =>
+  window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+
+/* iPad のホーム画面アプリでは、入力欄を触ってキーボードや自動入力が出たときに
+   WebView ごと作り直されることがある。重いページほど起きやすく、
+   そうなると最初のページに戻るので「真っ白→ログイン画面」になる。
+   そこで、このままログイン画面を出す代わりに、軽い login.html へ回す。
+   万一そちらでも入れなかったときに往復し続けないよう、1回だけにする。 */
+const SENT = 'osg-login-sent';
+function toLightLogin() {
+  try {
+    if (sessionStorage.getItem(SENT) === '1') return false;
+    sessionStorage.setItem(SENT, '1');
+  } catch (e) { return false; }
+  const here = location.pathname.split('/').pop() + location.search;
+  location.replace('login.html?next=' + encodeURIComponent(here));
+  return true;
+}
+
 /* ログイン画面を組み立てる。ページごとに違うのは次の2つだけ。
      onUser … ログイン状態が変わったときにやること（null なら未ログイン）
      skip   … ログイン画面を出さなくてよいとき（分析ページの共有リンクなど） */
@@ -137,6 +157,9 @@ export async function mountGate({ onUser, skip } = {}) {
   let first = true;
   const paint = user => {
     const uid = user ? user.uid : null;
+    if (user) { try { sessionStorage.removeItem(SENT); } catch (e) {} }
+    /* ログインが要る場面で、ホーム画面アプリなら軽いページへ回す */
+    if (!user && !hidden() && isStandalone() && toLightLogin()) return;
     if (gate) gate.hidden = !!user || hidden();
     if (user && $('loginErr')) $('loginErr').textContent = '';
     if (user && $('pass')) $('pass').value = '';
