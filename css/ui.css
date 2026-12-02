@@ -221,3 +221,10 @@ select{appearance:none;
   border-bottom:1px solid rgba(255,214,10,.3);
   font-size:12.5px;line-height:1.7;font-weight:600;text-align:center;
 }
+
+/* ヘッダのボタン列。狭い画面では縮んで折り返す
+   （固定幅にすると、ボタンが増えたときに横スクロールが出る） */
+.top-nav{flex:0 1 auto;min-width:0;justify-content:flex-end}
+@media (max-width:620px){
+  .top-nav{flex:1 1 100%;justify-content:flex-start}
+}

@@ -82,6 +82,8 @@ let nameTimer = null;
 let dblTimer = null;
 let standbyTimer = null;
 let statsTimer = null;
+let guideTimer = null;
+let liveTimer = null;
 const dblFields = [['dA1', 'a1'], ['dA2', 'a2'], ['dB1', 'b1'], ['dB2', 'b2']];
 /* 読み込みが終わるまでは書き込まない */
 function tooEarly() {
@@ -124,8 +126,8 @@ function render() {
   if (panel.on) {
     panel.rows = panelRows(panelPoints, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl });
   }
-  renderCanvas(stages.draft, st.draft, st.sc, st.rules, st.standby, panel);
-  renderCanvas(stages.live, st.pub, st.sc, st.rules, st.standby, panel);
+  renderCanvas(stages.draft, st.draft, st.sc, st.rules, st.standby, panel, st.guide);
+  renderCanvas(stages.live, st.pub, st.sc, st.rules, st.standby, panel, st.guide);
   followMatchPoints();
   const sc = st.sc, t = st.pub.teams, m = st.pub.m;
   $('ptAn').textContent = t.a; $('ptBn').textContent = t.b;
@@ -153,6 +155,9 @@ function render() {
   renderNowBar(sc);
   $('standbyBtn').textContent = st.standby.on ? '待機画面を消す' : '待機画面を出す';
   $('standbyBtn').classList.toggle('on', st.standby.on);
+  $('guideBtn').textContent = st.guide.on ? '案内を消す' : '案内を出す';
+  $('guideBtn').classList.toggle('on', st.guide.on);
+  $('guideHint').hidden = !st.guide.on;
   $('statsBtn').textContent = st.statsPanel.on ? 'スタッツを消す' : 'スタッツを出す';
   $('statsBtn').classList.toggle('on', st.statsPanel.on);
   /* 出しているのに記録が無いときだけ、数字が「–」になる理由を知らせる */
@@ -204,6 +209,8 @@ if (isConfigured) {
     if (loaded && dblTimer) next.dbl = st.dbl;
     if (loaded && standbyTimer) next.standby = st.standby;
     if (loaded && statsTimer) next.statsPanel = st.statsPanel;
+    if (loaded && guideTimer) next.guide = st.guide;
+    if (loaded && liveTimer) next.live = st.live;
     st = next;
     setLoaded(true);
     fillForm();
@@ -418,6 +425,60 @@ $('statsOpa').addEventListener('input', e => {
   statsTimer = setTimeout(() => { statsTimer = null; wStatsPanel(); }, 300);
 });
 
+/* ほかのコートの案内。待機画面と同じく、押した瞬間に配信へ出る */
+const wGuide = () => (tooEarly() ? null : send(writeSub(court, 'guide', st.guide)));
+const saveGuideSoon = () => {
+  clearTimeout(guideTimer);
+  guideTimer = setTimeout(() => { guideTimer = null; wGuide(); }, 400);
+};
+$('guideBtn').onclick = () => {
+  if (tooEarly()) return;
+  st.guide.on = !st.guide.on;
+  render();
+  wGuide();
+};
+$('guideText').addEventListener('input', e => {
+  if (tooEarly()) return;
+  st.guide.text = e.target.value;
+  render();
+  saveGuideSoon();
+});
+$('guideUrl').addEventListener('input', e => {
+  if (tooEarly()) return;
+  st.guide.url = e.target.value.trim();
+  render();
+  saveGuideSoon();
+});
+$('guideQr').addEventListener('change', e => {
+  if (tooEarly()) return;
+  st.guide.qr = e.target.checked;
+  render();
+  wGuide();
+});
+/* 行き先に「配信中のコート一覧」を入れる。どのコートでも同じURLなので、
+   QR を貼り替えずに使い回せる */
+$('guideHere').onclick = () => {
+  if (tooEarly()) return;
+  st.guide.url = location.href.replace(/\/[^/]*$/, '/') + 'live.html';
+  fillForm();
+  render();
+  wGuide();
+};
+
+/* このコートの配信URL。配信の表示には出ないが、ほかのコートの案内から辿られる */
+const wLive = () => (tooEarly() ? null : send(writeSub(court, 'live', st.live)));
+$('liveOn').addEventListener('change', e => {
+  if (tooEarly()) return;
+  st.live.on = e.target.checked;
+  wLive();
+});
+$('liveYt').addEventListener('input', e => {
+  if (tooEarly()) return;
+  st.live.yt = e.target.value.trim();
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => { liveTimer = null; wLive(); }, 400);
+});
+
 /* 待機画面。スコア操作と同じく、押した瞬間に配信へ出す */
 const wStandby = () => (tooEarly() ? null : send(writeSub(court, 'standby', st.standby)));
 $('standbyBtn').onclick = () => {
@@ -503,6 +564,11 @@ function fillForm() {
   if (document.activeElement !== $('courtName')) $('courtName').value = st.name;
   if (document.activeElement !== $('standbyText')) $('standbyText').value = st.standby.text;
   if (document.activeElement !== $('statsOpa')) $('statsOpa').value = st.statsPanel.opa;
+  if (document.activeElement !== $('guideText')) $('guideText').value = st.guide.text;
+  if (document.activeElement !== $('guideUrl')) $('guideUrl').value = st.guide.url;
+  $('guideQr').checked = st.guide.qr;
+  $('liveOn').checked = st.live.on;
+  if (document.activeElement !== $('liveYt')) $('liveYt').value = st.live.yt;
   $('dblOn').checked = st.dbl.on;
   dblFields.forEach(([id, key]) => { if (document.activeElement !== $(id)) $(id).value = st.dbl.names[key]; });
   draftChecks.concat(ruleChecks).forEach(([id, , get]) => ($(id).checked = get()));

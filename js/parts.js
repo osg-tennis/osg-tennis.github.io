@@ -11,6 +11,7 @@ export const PARTS = [
   ['player', '選手情報'],
   ['free', '自由テキスト'],
   ['stats', 'スタッツ'],
+  ['guide', 'ほかのコートの案内'],
 ];
 
 /* 各パーツを画面のどの隅から測るか。
@@ -23,6 +24,7 @@ export const ANCHOR = {
   player: { h: 'right', v: 'bottom', x: 48, y: 48 },
   free: { h: 'left', v: 'bottom', x: 48, y: 48 },
   stats: { h: 'center', v: 'top', x: 0, y: 220 }, // 画面の中央寄り
+  guide: { h: 'left', v: 'top', x: 48, y: 690 }, // 左の下寄り。自由テキストと重ならない高さ
 };
 
 /* 取り消し（undo）用の履歴の上限。
@@ -57,6 +59,7 @@ export function defaultDisplay(court = 'A') {
       player: { dx: 0, dy: 0, s: 1, v: true },
       free: { dx: 0, dy: 0, s: 1, v: true },
       stats: { dx: 0, dy: 0, s: 1, v: true },
+      guide: { dx: 0, dy: 0, s: 1, v: true },
     },
   };
 }
@@ -96,6 +99,12 @@ export function defaultState(court = 'A') {
     standby: { on: false, text: 'まもなく試合開始です' },
     /* 配信画面に出すスタッツ。opa は背景の濃さ（%）で、下げると映像が透ける */
     statsPanel: { on: false, opa: 70 },
+    /* ほかのコートの配信へ誘導する案内。待機画面やスタッツと同じく即時反映。
+       url を入れると QR コードも出せる（QR は読み込めなければ文字だけになる） */
+    guide: { on: false, text: 'ほかのコートでも LIVE 配信中', url: '', qr: true },
+    /* このコートの配信そのものの情報。配信画面には出さず、
+       「配信中のコート一覧」（live.html）とほかのコートの案内が使う */
+    live: { on: false, yt: '' },
   };
 }
 
@@ -141,6 +150,8 @@ export function normalize(raw, court = 'A') {
     dbl: fill(raw && raw.dbl, def.dbl),
     standby: fill(raw && raw.standby, def.standby),
     statsPanel: fill(raw && raw.statsPanel, def.statsPanel),
+    guide: fill(raw && raw.guide, def.guide),
+    live: fill(raw && raw.live, def.live),
   };
   st.sc.done = toArray(raw && raw.sc && raw.sc.done).map(r => ({
     a: Number(r.a) || 0,
@@ -151,6 +162,12 @@ export function normalize(raw, court = 'A') {
   st.sc.win = raw && raw.sc && raw.sc.win ? raw.sc.win : null;
   st.statsPanel.on = !!st.statsPanel.on;
   st.statsPanel.opa = Math.min(100, Math.max(0, Number(st.statsPanel.opa) ?? 70));
+  st.live.on = !!st.live.on;
+  st.live.yt = String(st.live.yt || '').trim();
+  st.guide.on = !!st.guide.on;
+  st.guide.qr = !!st.guide.qr;
+  st.guide.text = String(st.guide.text || '');
+  st.guide.url = String(st.guide.url || '').trim();
   st.standby.on = !!st.standby.on;
   st.standby.text = String(st.standby.text || '');
   st.dbl.on = !!st.dbl.on;
@@ -318,7 +335,7 @@ export function mountCanvas(stage, opt = {}) {
       w.appendChild(tag);
     }
     const inner = document.createElement('div');
-    inner.className = id === 'bug' || id === 'stats' ? id : id + ' outl';
+    inner.className = id === 'bug' || id === 'stats' || id === 'guide' ? id : id + ' outl';
     w.appendChild(inner);
     if (opt.editable) {
       const h = document.createElement('div');
@@ -414,6 +431,78 @@ function fitNames(el, base) {
   }
 }
 
+/* ---------- ほかのコートの案内 ----------
+   会場のお客さんやテレビで見ている人に、別コートの配信へ移ってもらうための表示。
+   QR は外から部品を読み込んで作る。読み込めなかったときは文字だけになる。 */
+
+let qrLib = null;
+function loadQr() {
+  if (qrLib) return qrLib;
+  qrLib = new Promise((resolve, reject) => {
+    if (window.qrcode) { resolve(window.qrcode); return; }
+    const el = document.createElement('script');
+    el.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/2.0.4/qrcode.min.js';
+    el.onload = () => resolve(window.qrcode);
+    el.onerror = () => reject(new Error('QR の部品を読み込めませんでした'));
+    document.head.appendChild(el);
+  }).catch(err => { console.warn('[parts]', err.message); return null; });
+  return qrLib;
+}
+
+async function drawQr(el, url) {
+  const make = await loadQr();
+  if (!make || !el.isConnected) return;
+  try {
+    const qr = make(0, 'M'); // 0 … 中身の長さに合わせて自動で大きさを決める
+    qr.addData(url);
+    qr.make();
+    el.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  } catch (err) {
+    console.warn('[parts] QR を作れませんでした', err);
+  }
+}
+
+/* 画面に出す用に、http(s):// と末尾の / を落とす */
+export function prettyUrl(url) {
+  return String(url || '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+}
+
+function renderGuide(el, g) {
+  if (!el) return;
+  /* 同じ内容なら作り直さない。毎回作ると QR が点滅する */
+  const key = JSON.stringify([g.text, g.url, g.qr]);
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.textContent = '';
+
+  const inner = document.createElement('div');
+  inner.className = 'g-in';
+
+  if (g.qr && g.url) {
+    const q = document.createElement('div');
+    q.className = 'g-qr';
+    inner.appendChild(q);
+    drawQr(q, g.url);
+  }
+
+  const tx = document.createElement('div');
+  tx.className = 'g-tx';
+  if (g.text.trim()) {
+    const h = document.createElement('div');
+    h.className = 'g-h';
+    h.textContent = g.text;
+    tx.appendChild(h);
+  }
+  if (g.url) {
+    const u = document.createElement('div');
+    u.className = 'g-u';
+    u.textContent = prettyUrl(g.url);
+    tx.appendChild(u);
+  }
+  inner.appendChild(tx);
+  el.appendChild(inner);
+}
+
 /* 配信画面に出すスタッツ。panel = { on, opa, rows:[[項目, A, B], ...] } */
 function renderStats(el, d, panel) {
   if (!el) return;
@@ -467,7 +556,7 @@ export function place(w, L) {
 
 /* d … 表示内容（draft か pub）、sc … スコア、rules … 試合形式（セット枠の数に使う）
    standby … 待機画面。on のときはスコアなどを隠して一言だけ出す */
-export function renderCanvas(stage, d, sc, rules, standby, panel) {
+export function renderCanvas(stage, d, sc, rules, standby, panel, guide) {
   const q = s => stage.querySelector(s);
 
   const sb = q('.standby');
@@ -512,6 +601,7 @@ export function renderCanvas(stage, d, sc, rules, standby, panel) {
   f.classList.toggle('band', !!d.freeBand);
 
   renderStats(q('.stats'), d, panel);
+  renderGuide(q('.guide'), guide || { on: false, text: '', url: '', qr: false });
 
   stage.querySelectorAll('.w').forEach(w => {
     const id = w.dataset.id,
@@ -520,6 +610,7 @@ export function renderCanvas(stage, d, sc, rules, standby, panel) {
     if (id === 'free') on = on && d.freeOn && !!d.free.trim();
     if (id === 'player') on = on && !!ptxt;
     if (id === 'stats') on = on && !!(panel && panel.on && panel.rows && panel.rows.length);
+    if (id === 'guide') on = on && !!(guide && guide.on && (String(guide.text || '').trim() || guide.url));
     w.hidden = !on;
     place(w, L);
   });
