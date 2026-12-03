@@ -131,11 +131,12 @@
   flex:0 0 auto;width:170px;height:170px;background:#fff;border-radius:8px;padding:9px;
 }
 .guide .g-qr svg{display:block;width:100%;height:100%}
-.guide .g-tx{display:flex;flex-direction:column;gap:6px;min-width:0}
-.guide .g-h{font-size:32px;font-weight:900;color:#fff;line-height:1.25;white-space:nowrap}
+.guide .g-tx{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:900px}
+/* 改行をそのまま出す。長い行は折り返す */
+.guide .g-h{font-size:var(--g-size,32px);font-weight:900;color:#fff;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
 .guide .g-u{
-  font-family:var(--f-num);font-size:26px;font-weight:700;letter-spacing:.02em;
-  color:var(--lime);white-space:nowrap;
+  font-family:var(--f-num);font-size:calc(var(--g-size,32px) * .8);font-weight:700;letter-spacing:.02em;
+  color:var(--lime);overflow-wrap:anywhere;
 }
 .guide .g-u[hidden]{display:none}
 

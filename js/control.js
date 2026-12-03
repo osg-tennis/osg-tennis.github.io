@@ -474,6 +474,12 @@ $('guideUrl').addEventListener('input', e => {
   render();
   saveGuideSoon();
 });
+$('guideSize').addEventListener('input', e => {
+  if (tooEarly()) return;
+  st.guide.size = num(e.target.value, 14, 80, 32);
+  render();
+  saveGuideSoon();
+});
 $('guideQr').addEventListener('change', e => {
   if (tooEarly()) return;
   st.guide.qr = e.target.checked;
@@ -634,6 +640,7 @@ function fillForm() {
   if (document.activeElement !== $('statsOpa')) $('statsOpa').value = st.statsPanel.opa;
   if (document.activeElement !== $('guideText')) $('guideText').value = st.guide.text;
   if (document.activeElement !== $('guideUrl')) $('guideUrl').value = st.guide.url;
+  if (document.activeElement !== $('guideSize')) $('guideSize').value = st.guide.size;
   $('guideQr').checked = st.guide.qr;
   $('guideShowUrl').checked = st.guide.showUrl;
   $('liveOn').checked = st.live.on;

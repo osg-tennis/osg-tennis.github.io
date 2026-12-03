@@ -121,7 +121,8 @@
       <section class="card">
         <h2>Guide<span>ほかのコートの案内</span><span class="chip now">押すと即時に配信へ</span></h2>
         <button id="guideBtn" class="primary">案内を出す</button>
-        <label>画面に出す文字<input type="text" id="guideText" placeholder="ほかのコートでも LIVE 配信中"></label>
+        <label>画面に出す文字（改行できます）<textarea id="guideText" rows="2" placeholder="ほかのコートでも&#10;LIVE 配信中"></textarea></label>
+        <label>文字の大きさ<input type="number" id="guideSize" step="2" min="14" max="80" inputmode="numeric"></label>
         <label>行き先のURL<input type="url" id="guideUrl" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://..."></label>
         <div class="row">
           <button type="button" class="ghost" id="guideHere">配信中のコート一覧を使う</button>

@@ -110,7 +110,7 @@ export function defaultState(court = 'A') {
     statsPanel: { on: false, opa: 70, set: -1 },
     /* ほかのコートの配信へ誘導する案内。待機画面やスタッツと同じく即時反映。
        url を入れると QR コードも出せる（QR は読み込めなければ文字だけになる） */
-    guide: { on: false, text: 'ほかのコートでも LIVE 配信中', url: '', qr: true, showUrl: false },
+    guide: { on: false, text: 'ほかのコートでも LIVE 配信中', url: '', qr: true, showUrl: false, size: 32 },
     /* このコートの配信そのものの情報。配信画面には出さず、
        「配信中のコート一覧」（live.html）とほかのコートの案内が使う */
     live: { on: false, yt: '' },
@@ -178,6 +178,7 @@ export function normalize(raw, court = 'A') {
   st.guide.on = !!st.guide.on;
   st.guide.qr = !!st.guide.qr;
   st.guide.showUrl = !!st.guide.showUrl;
+  st.guide.size = Math.min(80, Math.max(14, Number(st.guide.size) || 32));
   st.guide.text = String(st.guide.text || '');
   st.guide.url = String(st.guide.url || '').trim();
   st.standby.on = !!st.standby.on;
@@ -499,10 +500,13 @@ export function prettyUrl(url) {
 function renderGuide(el, g) {
   if (!el) return;
   /* 同じ内容なら作り直さない。毎回作ると QR が点滅する */
-  const key = JSON.stringify([g.text, g.url, g.qr, g.showUrl]);
+  const key = JSON.stringify([g.text, g.url, g.qr, g.showUrl, g.size]);
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.textContent = '';
+
+  /* 文字の大きさ。URL の行はこれに合わせて少し小さくする */
+  el.style.setProperty('--g-size', (Number(g.size) || 32) + 'px');
 
   const inner = document.createElement('div');
   inner.className = 'g-in';
