@@ -73,6 +73,16 @@ if (isConfigured) {
   watchSub(court, 'statsPanel', v => onChange('statsPanel', v));
   watchSub(court, 'guide', v => onChange('guide', v));
   watchSub(court, 'matchId', v => onChange('matchId', v));
+  /* 操作画面から「読み込み直す」の合図が来たら、自分で読み込み直す。
+     PRISM や OBS は一度読んだページを持ち続けるので、
+     こちらから入れ替える手立てがないと、新しくしても反映されない。
+     最初の1回は、いまの値を覚えるだけで何もしない。 */
+  let reloadSeen = null;
+  watchSub(court, 'reload', v => {
+    const n = Number(v) || 0;
+    if (reloadSeen === null) { reloadSeen = n; return; }
+    if (n !== reloadSeen) { reloadSeen = n; location.reload(); }
+  });
 } else {
   console.error('[overlay] js/firebase-config.js に Firebase の接続情報が入っていません');
 }
