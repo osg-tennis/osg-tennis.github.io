@@ -34,6 +34,7 @@ function buildSheet(r, meta) {
               ['サービスポイント', n(A.serve.svp), n(B.serve.svp), 'high'],
             ]
           : []),
+        ...(meta?.rules?.ueRec || A.ue || B.ue ? [['アンフォースドエラー', n(A.ue), n(B.ue), 'low']] : []),
         ['ダブルフォルト', n(A.serve.df), n(B.serve.df), 'low'],
         ['サーブを打った数', n(A.serve.total), n(B.serve.total), null],
       ],

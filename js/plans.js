@@ -46,7 +46,7 @@ function fixRules(r) {
     noAd: src.noAd === undefined ? true : !!src.noAd,
     tb: src.tb === undefined ? true : !!src.tb,
     mtb: !!src.mtb,
-    svRec: !!src.svRec,
+    svRec: !!src.svRec, ueRec: !!src.ueRec,
   };
 }
 
@@ -70,16 +70,29 @@ export function fixtureList(raw) {
       order: Number((f && f.order) || 0),
       teams: { a: s(f && f.teams && f.teams.a), b: s(f && f.teams && f.teams.b) },
       matches: Object.entries((f && f.matches) || {})
-        .map(([mid, m]) => ({
+         .map(([mid, m]) => {
+          const dbl = fixDbl(m && m.dbl);
+          const pair = side => {
+            const original = s(m && m['p' + side.toUpperCase()]);
+            if (!isDoubles(m && m.code)) return original;
+            if (!(dbl.names[side+'1'] || dbl.names[side+'2'])) {
+              const names = original.split('・');
+              dbl.names[side+'1'] = names[0] || '';
+              dbl.names[side+'2'] = names[1] || '';
+            }
+            return [dbl.names[side+'1'],dbl.names[side+'2']].filter(Boolean).join('・');
+          };
+          return {
           id: mid,
           code: s(m && m.code).toUpperCase(),
           lbl: s(m && m.lbl) || defaultLabel(m && m.code),
-          pA: s(m && m.pA),
-          pB: s(m && m.pB),
-          dbl: fixDbl(m && m.dbl),
+          pA: pair('a'),
+          pB: pair('b'),
+          dbl,
           rules: fixRules(m && m.rules),
           order: Number((m && m.order) || 0),
-        }))
+          };
+        })
         .filter(m => m.code)
         .sort(by),
     }))
@@ -118,16 +131,23 @@ export function planToDraft(fixture, match, court, base) {
     ...(draft.m || {}),
     code: match.code,
     lbl: match.lbl || defaultLabel(match.code),
-    pA: match.pA,
-    pB: match.pB,
+    pA: isDoubles(match.code) ? ([match.dbl?.names?.a1,match.dbl?.names?.a2].filter(Boolean).join('・') || match.pA) : match.pA,
+    pB: isDoubles(match.code) ? ([match.dbl?.names?.b1,match.dbl?.names?.b2].filter(Boolean).join('・') || match.pB) : match.pB,
     override: '', // 予定を読んだら、手書きの上書き文は外す
   };
   draft.results = fixture.results || '';
   if (fixture.name) draft.free = `${fixture.name} ｜ コート${court}`;
+  const dbl = fixDbl(match.dbl);
+  dbl.on = isDoubles(match.code);
+  if (dbl.on) for (const side of ['a','b']) {
+    const names = (draft.m['p' + side.toUpperCase()] || '').split('・');
+    if (!dbl.names[side+'1']) dbl.names[side+'1'] = names[0] || '';
+    if (!dbl.names[side+'2']) dbl.names[side+'2'] = names[1] || '';
+  }
   return {
     draft,
     rules: { ...match.rules },
-    dbl: isDoubles(match.code) ? { ...match.dbl, on: true } : { ...match.dbl, on: false },
+    dbl,
   };
 }
 

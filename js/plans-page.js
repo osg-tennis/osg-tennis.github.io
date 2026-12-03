@@ -148,8 +148,8 @@ function matchBlock(m) {
       <button type="button" class="del" id="dm_${m.id}" aria-label="この種目を削除">×</button>
     </div>
     <div class="mt-who">
-      <label>選手A<input type="text" id="pa_${m.id}" value="${esc(m.pA)}" list="dlPlayers" autocomplete="off"></label>
-      <label>選手B<input type="text" id="pb_${m.id}" value="${esc(m.pB)}" list="dlPlayers" autocomplete="off"></label>
+${!d ? `      <label>選手A<input type="text" id="pa_${m.id}" value="${esc(m.pA)}" list="dlPlayers" autocomplete="off"></label>
+      <label>選手B<input type="text" id="pb_${m.id}" value="${esc(m.pB)}" list="dlPlayers" autocomplete="off"></label>` : ''}
     </div>
     ${d ? `<div class="mt-dbl">
       <label>A1<input type="text" id="a1_${m.id}" value="${esc(m.dbl.names.a1)}" list="dlPlayers" autocomplete="off"></label>
@@ -157,7 +157,7 @@ function matchBlock(m) {
       <label>B1<input type="text" id="b1_${m.id}" value="${esc(m.dbl.names.b1)}" list="dlPlayers" autocomplete="off"></label>
       <label>B2<input type="text" id="b2_${m.id}" value="${esc(m.dbl.names.b2)}" list="dlPlayers" autocomplete="off"></label>
     </div>
-    <p class="mt-legend">種目が D で始まると、ダブルスとして記録します。4人の名前は分析に使います（配信の表示は変わりません）。</p>` : ''}
+    <p class="mt-legend">種目が D で始まると、ダブルスとして記録します。4人の名前は試合設定と配信表示の下書きに引き継がれます。</p>` : ''}
     <div class="mt-opt">
       <label style="flex:1 1 220px">試合形式<select id="f_${m.id}">${opt}</select></label>
       <label class="chk"><input type="checkbox" id="tb_${m.id}"${m.rules.tb ? ' checked' : ''}>タイブレークあり</label>
@@ -215,10 +215,14 @@ function renderDetail() {
       return patchFixture(f.id, patch);
     });
     bindText($(`l_${m.id}`), v => patchFixture(f.id, { [at('lbl')]: v.trim() }));
-    bindText($(`pa_${m.id}`), v => patchFixture(f.id, { [at('pA')]: v.trim() }));
-    bindText($(`pb_${m.id}`), v => patchFixture(f.id, { [at('pB')]: v.trim() }));
+    if (!isDoubles(m.code)) bindText($(`pa_${m.id}`), v => patchFixture(f.id, { [at('pA')]: v.trim() }));
+    if (!isDoubles(m.code)) bindText($(`pb_${m.id}`), v => patchFixture(f.id, { [at('pB')]: v.trim() }));
     for (const k of ['a1', 'a2', 'b1', 'b2']) {
-      bindText($(`${k}_${m.id}`), v => patchFixture(f.id, { [at(`dbl/names/${k}`)]: v.trim() }));
+      bindText($(`${k}_${m.id}`), v => {
+        const names = { ...m.dbl.names, [k]: v.trim() }, side = k[0];
+        const label = [names[side+'1'],names[side+'2']].filter(Boolean).join('・');
+        return patchFixture(f.id, { [at('dbl/names/'+k)]: v.trim(), [at('p'+side.toUpperCase())]: label });
+      });
     }
     $(`f_${m.id}`).onchange = e => {
       const [sets, games, noAd] = e.target.value.split('-').map(Number);

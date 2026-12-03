@@ -206,3 +206,16 @@
 .row.sv button:hover:not(:disabled){--b-bg:rgba(216,242,74,.12)}
 .row.sv button:active:not(:disabled){--b-bg:var(--u-accent);--b-ink:var(--u-accent-ink)}
 .row.sv[hidden]{display:none}
+
+/* 下書き・配信中の確認とタブ切り替えを、スクロール中も使えるようにする */
+#app > .top,.panel-grid .console{position:static}
+.monitor-nav{position:sticky;top:0;z-index:25;background:var(--u-bg,#0a0a0b);padding:4px 0}
+.monitor-nav .monitors{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 auto;max-width:min(100%,82vh)}
+.monitor-nav .tabs{margin-top:4px}
+#ueRow[hidden],#dblBox[hidden],#tab-setup label[hidden]{display:none}
+#draftStage.edit .w{touch-action:none}
+#finishDialog{max-width:90vw;background:var(--u-card);color:var(--u-ink);border:1px solid var(--u-line);border-radius:12px}
+#finishDialog::backdrop{background:#0009}
+
+.monitor-nav .monitors.editing{grid-template-columns:minmax(0,1fr);max-width:min(100%,58vh)}
+.monitors.editing #liveMon{display:none}

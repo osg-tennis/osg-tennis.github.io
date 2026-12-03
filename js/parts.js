@@ -43,6 +43,7 @@ export function defaultDisplay(court = 'A') {
     m: { code: 'S1', lbl: 'SINGLES 1', pA: '', pB: '', override: '' },
     bugNameSize: 48, // スコア速報のチーム名の文字サイズ
     bugNameW: 190, //   同じくチーム名の枠の幅
+    fixtureId: '', fixtureMatch: '',
     results: '',
     resBand: false,
     playerBand: false,
@@ -68,7 +69,7 @@ export function defaultDisplay(court = 'A') {
 export function emptyScore() {
   return {
     done: [], g: { a: 0, b: 0 }, p: { a: 0, b: 0 },
-    tb: false, mtb: false, srv: 'a', tbFirst: 'a', win: null,
+    tb: false, mtb: false, srv: 'a', tbFirst: 'a', win: null, manual: false, pointKey: '',
     fault: false, // ファーストサーブがフォルト＝いまセカンドサーブ
     n: 0, //         この試合で何ポイント行われたか（取り消しの巻き戻しに使う）
   };
@@ -80,7 +81,7 @@ export function defaultState(court = 'A') {
     pub: defaultDisplay(court),
     /* svRec … サービスエースとサービスポイントも記録するか。
        操作の手間が増えるので、必要なときだけ入にする */
-    rules: { sets: 3, games: 6, noAd: false, tb: true, mtb: false, svRec: false },
+    rules: { sets: 3, games: 6, noAd: false, tb: true, mtb: false, svRec: false, ueRec: false },
     sc: emptyScore(),
     hist: [],
     name: '', // コート表示名。空欄なら「COURT 〇」と出る
@@ -169,6 +170,7 @@ export function normalize(raw, court = 'A') {
     tb: isObj(r.tb) ? { a: Number(r.tb.a) || 0, b: Number(r.tb.b) || 0 } : null,
     mtb: !!r.mtb,
   }));
+  st.sc.manual = !!raw?.sc?.manual;
   st.sc.win = raw && raw.sc && raw.sc.win ? raw.sc.win : null;
   st.statsPanel.on = !!st.statsPanel.on;
   st.statsPanel.opa = Math.min(100, Math.max(0, Number(st.statsPanel.opa) ?? 70));
@@ -198,6 +200,7 @@ export function normalize(raw, court = 'A') {
   st.rules.sets = [1, 3, 5].includes(Number(st.rules.sets)) ? Number(st.rules.sets) : 3;
   st.rules.games = Number(st.rules.games) === 8 ? 8 : 6;
   st.rules.svRec = !!st.rules.svRec;
+  st.rules.ueRec = !!st.rules.ueRec;
   fixLay(st.draft);
   fixLay(st.pub);
   return st;
@@ -313,7 +316,7 @@ export function resultLine(st, d) {
     m = d.m,
     t = d.teams;
   const parts = sc.done.map(setStr);
-  if (!sc.win && (sc.g.a || sc.g.b)) parts.push(`${sc.g.a}-${sc.g.b}`);
+  if ((!sc.win || sc.manual) && (sc.g.a || sc.g.b)) parts.push(`${sc.g.a}-${sc.g.b}`);
   return `${m.code} ${m.pA}(${t.a}) ${parts.length ? parts.join(' ') : 'vs'} ${m.pB}(${t.b})`;
 }
 
@@ -412,7 +415,7 @@ function cell(cls, txt, sup) {
 function renderBug(el, d, sc, rules) {
   el.textContent = '';
   const cols = sc.done.map(r => ({ r }));
-  if (!sc.win) cols.push({ cur: true, mtb: sc.mtb });
+  if (!sc.win || (sc.manual && (sc.g.a || sc.g.b || !cols.length))) cols.push({ cur: true, mtb: sc.mtb });
   // 試合形式のセット数ぶんは最初から枠を出す。試合中に幅が変わらない。
   // 最終セットが10ポイントタイブレークのときは、その枠は実際に始まってから出す
   const slots = rules.sets - (rules.mtb ? 1 : 0);

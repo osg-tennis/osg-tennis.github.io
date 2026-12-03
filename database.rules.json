@@ -51,6 +51,15 @@
       "$fixtureId": {
         ".validate": "newData.hasChild('teams')"
       }
+    },
+    "teamResults": {
+      "$fixture": {
+        ".read": true,
+        "$match": {
+          ".write": "auth != null",
+          ".validate": "newData.hasChildren(['code','line']) && newData.child('code').isString() && newData.child('line').isString()"
+        }
+      }
     }
   }
 }

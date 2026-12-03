@@ -1,96 +1,110 @@
-/* 分析ページの画面まわり。計算そのものは js/stats.js にある。
-
-   スマホで見ることを前提に、1画面に収まる単位でページを分けている。
-   「画像を保存」を押すと、全項目を1枚のPNGにして保存できる（スクショ不要）。 */
-
+/* 合言葉は分析画面だけに使用する。試合記録は公開読み取りのまま。 */
 import { isConfigured, listMatches, readPoints, readMatchMeta } from './db.js';
 import { renderSheet } from './stats-sheet.js';
-import {
-  auth, mountGate,
-} from './auth.js';
+import { analyse } from './stats.js';
 
 const $ = id => document.getElementById(id);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let matches = [];
-let current = null;
+const detail = $('detail');
+const params = new URLSearchParams(location.search);
+const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const url = (key, value) => '?' + new URLSearchParams({ [key]: value });
+const message = text => '<section class="card"><p class="empty">' + esc(text) + '</p></section>';
+const date = m => m.startedAt ? new Date(m.startedAt).toLocaleDateString('ja-JP') : '';
+const team = (m, side) => m.teams?.[side] || side.toUpperCase();
 
-/* ?match=試合ID で開かれたときは、その試合だけを見せる（ログイン不要の共有リンク） */
-const shareId = new URLSearchParams(location.search).get('match');
-const shareUrl = id => `${location.origin}${location.pathname}?match=${encodeURIComponent(id)}`;
-
-/* ---------- ログイン ---------- */
-if (auth) {
-  /* ?match= 付きの共有リンクは、ログインしなくても見られる */
-  mountGate({
-    skip: () => !!shareId,
-    onUser: user => { if (user && !shareId) loadList(); },
-  });
-} else {
-  $('mlist').innerHTML = '<p class="empty">js/firebase-config.js に Firebase の接続情報が入っていません。</p>';
+function participants(m) {
+  const people = [];
+  for (const side of ['a', 'b']) {
+    const doubles = m.dbl?.on || /^D/i.test(m.code || '');
+    const legacy = String(m.players?.[side] || '').split('・');
+    const names = doubles ? [0,1].map(i => m.dbl?.names?.[side + (i+1)] || (legacy.length === 2 ? legacy[i] : '')) : [m.players?.[side]];
+    names.forEach((raw, index) => {
+      const name = String(raw || '').trim();
+      if (name) people.push({ name, side, index, doubles, key: JSON.stringify([team(m, side), name]) });
+    });
+  }
+  return people;
 }
 
-/* ---------- 試合の一覧 ---------- */
-async function loadList() {
-  if (!isConfigured) return;
+function matchRow(m, result = '') {
+  const who = team(m, 'a') + ' vs ' + team(m, 'b');
+  const players = ['a', 'b'].map(side => m.players?.[side] || participants(m).filter(p => p.side === side).map(p => p.name).join('・')).filter(Boolean);
+  return `<a class="mitem" href="${esc(url('match', m.id))}"><small>${esc([date(m), m.code, m.courtName].filter(Boolean).join('　'))}</small>
+    <b>${esc(who)}</b><span>${esc(players.join(' / '))}</span>
+    <small>${esc([result, m.score || (m.endedAt ? '記録終了' : '記録中')].filter(Boolean).join('　'))}</small></a>`;
+}
+
+async function showProfile(matches, key) {
+  const entries = matches.flatMap(m => participants(m).filter(p => p.key === key).slice(0, 1).map(p => ({ m, p })));
+  if (!entries.length) { detail.innerHTML = message('この選手の記録はありません。'); return; }
+  const { m, p } = entries[0];
+  const wins = entries.filter(({ m, p }) => m.winner === p.side).length;
+  const finished = entries.filter(({ m }) => ['a','b'].includes(m.winner)).length;
+  const rows = entries.map(({ m, p }) => matchRow(m, !['a','b'].includes(m.winner) ? '勝敗未確定' : m.winner === p.side ? '勝利' : '敗戦'));
+  detail.innerHTML = `<section class="card"><small>${esc(team(m, p.side))}</small><h2>${esc(p.name)}</h2>
+    <p>通算 <strong>${wins}勝 ${finished - wins}敗</strong>　勝敗未確定 ${entries.length - finished}試合</p>
+    <h3>試合ごとの平均</h3><div id="averages">ポイント記録を集計中…</div></section>
+    <section class="card"><h2>出場試合</h2><div class="mlist">${rows.join('')}</div></section>`;
+  const metrics = ['1stサーブ確率', 'サーブ時の得点率', 'リターン時の得点率'].map(label => ({ label, sum: 0, count: 0 }));
+  let failed = 0;
+  for (let i = 0; i < entries.length; i += 6) {
+    await Promise.all(entries.slice(i, i + 6).map(async ({ m, p }) => {
+      try {
+        const a = analyse(await readPoints(m.id), m);
+        const v = p.doubles ? a.players?.[p.side][p.index] : a.stats[p.side];
+        if (!v) return;
+        const r = v.ret, s = v.serve;
+        const totals = [[s.first, s.total], [s.firstWon + s.secondWon, s.total],
+          p.doubles ? [r.won, r.faced] : [r.firstWon + r.secondWon, r.firstFaced + r.secondFaced]];
+        totals.forEach(([n, d], j) => { if (d) { metrics[j].sum += 100*n/d; metrics[j].count++; } });
+      } catch { failed++; }
+    }));
+  }
+  $('averages').innerHTML = metrics.map(({ label, sum, count }) => {
+    const percent = count ? Math.round(sum / count) : 0;
+    return `<div class="metric"><span>${label}</span><strong>${count ? percent + '%' : '—'}</strong>
+      <progress aria-label="${label}" max="100" value="${percent}"></progress><small>対象 ${count}試合</small></div>`;
+  }).join('') + (failed ? `<p>${failed}試合の記録を読み込めませんでした。再読み込みで再試行できます。</p>` : '');
+}
+
+async function openPage() {
+  $('gate').hidden = true;
+  $('app').hidden = false;
+  detail.innerHTML = message('読み込み中…');
   try {
-    matches = await listMatches();
+    if (!isConfigured) throw new Error('Firebase の接続情報がありません。');
+    const id = params.get('match');
+    if (id) {
+      const [meta, points] = await Promise.all([readMatchMeta(id), readPoints(id)]);
+      if (!points.length) { detail.innerHTML = message('この試合にはポイントの記録がありません。'); return; }
+      renderSheet(detail, points, meta || { id }, { shareUrl: location.href, onPick: () => location.assign('stats.html') });
+      return;
+    }
+    const matches = await listMatches(null);
+    if (params.has('player')) { await showProfile(matches, params.get('player')); return; }
+    const byPlayer = params.get('view') === 'players';
+    let rows;
+    if (byPlayer) {
+      const people = new Map();
+      for (const m of matches) for (const p of participants(m)) people.set(p.key, { ...p, team: team(m, p.side) });
+      rows = [...people.values()].sort((a,b) => a.team.localeCompare(b.team,'ja') || a.name.localeCompare(b.name,'ja')).map(p =>
+        `<a class="mitem" href="${esc(url('player', p.key))}"><small>${esc(p.team)}</small><b>${esc(p.name)}</b></a>`);
+    } else rows = matches.map(m => matchRow(m));
+    detail.innerHTML = `<section class="card"><h2>${byPlayer ? '選手一覧' : '試合一覧'}</h2><div class="mlist">${rows.join('') || '<p>まだ記録がありません。</p>'}</div></section>`;
   } catch (err) {
-    $('mlist').innerHTML = `<p class="empty">一覧を読み込めませんでした：${esc(err.message || err)}</p>`;
-    return;
+    detail.innerHTML = message('記録を読み込めませんでした。' + (err.message || err));
   }
-  if (!matches.length) {
-    $('mlist').innerHTML = '<p class="empty">まだ記録がありません。操作画面で得点ボタンを押すと、その試合から自動で記録が始まります。</p>';
-    return;
-  }
-  $('mlist').innerHTML = matches
-    .map(m => {
-      const d = m.startedAt ? new Date(m.startedAt) : null;
-      const when = d ? `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '';
-      const who = `${esc(m.teams ? m.teams.a : 'A')} vs ${esc(m.teams ? m.teams.b : 'B')}`;
-      const pl = m.players && (m.players.a || m.players.b) ? `${esc(m.players.a)} / ${esc(m.players.b)}` : '';
-      return `<button type="button" class="mitem" data-id="${esc(m.id)}">
-        <b>${who}</b>
-        <small>${when}　${esc(m.code || '')} ${esc(m.courtName || 'コート' + (m.court || ''))}</small>
-        ${pl ? `<small>${pl}</small>` : ''}
-        ${m.score ? `<small>${esc(m.score)}</small>` : '<small>記録中</small>'}
-      </button>`;
-    })
-    .join('');
 }
 
-$('mlist').addEventListener('click', e => {
-  const b = e.target.closest('[data-id]');
-  if (b) openMatch(b.dataset.id);
+$('loginForm').addEventListener('submit', event => {
+  event.preventDefault();
+  if ($('pass').value !== '0227') {
+    $('loginErr').textContent = '合言葉を確認してください。';
+    $('pass').select();
+    return;
+  }
+  try { sessionStorage.setItem('osg-stats-viewer', '1'); } catch {}
+  $('pass').value = '';
+  openPage();
 });
-
-/* ---------- 1試合の分析 ---------- */
-async function openMatch(id) {
-  current = matches.find(m => m.id === id) || (await readMatchMeta(id).catch(() => null)) || { id };
-  document.querySelectorAll('.mitem').forEach(el => el.setAttribute('aria-current', String(el.dataset.id === id)));
-  $('detail').innerHTML = '<section class="card"><p class="empty">読み込み中…</p></section>';
-  let points;
-  try {
-    points = await readPoints(id);
-  } catch (err) {
-    $('detail').innerHTML = `<section class="card"><p class="empty">読み込めませんでした：${esc(err.message || err)}</p></section>`;
-    return;
-  }
-  if (!points.length) {
-    $('detail').innerHTML = '<section class="card"><p class="empty">この試合にはまだポイントの記録がありません。</p></section>';
-    return;
-  }
-  document.querySelector('.layout').classList.add('has-sel');
-  renderSheet($('detail'), points, current, {
-    shareUrl: shareUrl(id),
-    onPick: shareId ? null : () => {
-      document.querySelector('.layout').classList.remove('has-sel');
-      $('pick').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    },
-  });
-}
-
-/* 共有リンクで開かれたら、その試合をそのまま表示する */
-if (shareId) {
-  document.body.classList.add('share');
-  openMatch(shareId);
-}
+try { if (sessionStorage.getItem('osg-stats-viewer') === '1') openPage(); } catch {}

@@ -275,5 +275,12 @@ const cell = (rows, label) => rows.find(r => r[0] === label);
   ok(panelRows([], { ...meta(), set: 0 }).length === 8, "記録が無くても行は返す");
 }
 
+{
+  const point = { s:'a', w:'b', ue:true, sv:1, set:0, ga:0, gb:0, pa:0, pb:0, t:0 };
+  const r = analyse([point], meta({ueRec:true}));
+  ok(r.stats.a.ue === 1 && r.stats.b.won === 1, 'エラーは失点側、ポイントは相手側に記録');
+  ok(panelRows([point], meta({ueRec:false})).some(row => row[0] === 'アンフォースドエラー'), '途中で記録を切っても既存のエラーを表示');
+}
+
 console.log(fail?`\n${fail} 件 失敗`:"\nすべて成功");
 process.exit(fail?1:0);

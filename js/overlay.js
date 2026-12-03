@@ -4,7 +4,7 @@
    直前の表示内容をブラウザに控えておき、配信を再起動した直後でもすぐ絵が出るようにしている。 */
 
 import { mountCanvas, renderCanvas, normalize, defaultState } from './parts.js';
-import { isConfigured, courtId, watchSub, watchPath } from './db.js';
+import { isConfigured, courtId, watchSub, watchPath, teamResultDisplay } from './db.js';
 import { panelRows } from './stats.js';
 
 const court = courtId();
@@ -18,6 +18,8 @@ let raw = {}; // Firebase から届いた生の値（pub と sc）
 let points = [];
 let watching = null; // いま見ている試合ID
 let stopPoints = null;
+
+const publishedDisplay = teamResultDisplay(draw);
 
 /* 前回の内容をすぐ描く */
 try {
@@ -36,7 +38,7 @@ function draw() {
   if (panel.on) {
     panel.rows = panelRows(points, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl, set: st.statsPanel.set });
   }
-  renderCanvas(stage, st.pub, st.sc, st.rules, st.standby, panel, st.guide, st.ending);
+  renderCanvas(stage, publishedDisplay(st.pub), st.sc, st.rules, st.standby, panel, st.guide, st.ending);
   followMatch(st.matchId, st.statsPanel.on);
 }
 

@@ -14,7 +14,7 @@ import {
 } from './parts.js';
 import {
   isConfigured, courtId, watchCourt, watchConnection, watchPath, writeSub, writeMany, seedIfEmpty,
-  newMatchId, writeMatchMeta, updateMatchMeta, appendPoint, removeLastPoints, watchRoster, readFixture,
+  saveScoreEvent, teamResultDisplay, newMatchId, updateMatchMeta, removeLastPoints, watchRoster, readFixture,
 } from './db.js';
 import { panelRows, setCount } from './stats.js';
 import { rosterList, pairLabel } from './roster.js';
@@ -71,6 +71,8 @@ let st = defaultState(court);
    サーバーを上書きしてしまわないよう、書き込みを一切しない。 */
 let loaded = false;
 let signedIn = false;
+let savedLayout = null;
+let gestureActive = false;
 let courtEmpty = false; // Firebase にこのコートのデータがまだ無い
 let seeding = false;
 
@@ -121,19 +123,22 @@ mountCanvas(stages.draft, { court: true, editable: true });
 mountCanvas(stages.live, { court: true });
 
 /* ---------- 描画 ---------- */
+const draftDisplay = teamResultDisplay(render), publishedDisplay = teamResultDisplay(render);
 const dirty = () => JSON.stringify(st.draft) !== JSON.stringify(st.pub);
 function render() {
   const panel = { on: st.statsPanel.on, opa: st.statsPanel.opa, set: st.statsPanel.set, rows: [] };
   if (panel.on) {
     panel.rows = panelRows(panelPoints, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl, set: st.statsPanel.set });
   }
-  renderCanvas(stages.draft, st.draft, st.sc, st.rules, st.standby, panel, st.guide, st.ending);
-  renderCanvas(stages.live, st.pub, st.sc, st.rules, st.standby, panel, st.guide, st.ending);
+  renderCanvas(stages.draft, draftDisplay(st.draft), st.sc, st.rules, st.standby, panel, st.guide, st.ending);
+  renderCanvas(stages.live, publishedDisplay(st.pub), st.sc, st.rules, st.standby, panel, st.guide, st.ending);
   followMatchPoints();
   const sc = st.sc, t = st.pub.teams, m = st.pub.m;
   $('ptAn').textContent = t.a; $('ptBn').textContent = t.b;
   $('ptAp').textContent = m.pA; $('ptBp').textContent = m.pB;
-  const sets = sc.done.map(setStr).join('  ');
+  const scores = sc.done.map(setStr);
+  if (sc.manual && (sc.g.a || sc.g.b || !scores.length)) scores.push(sc.g.a + '-' + sc.g.b);
+  const sets = scores.join('  ');
   $('readout').textContent = sc.win
     ? `${t[sc.win]} の勝利　${sets}`
     : `${sets ? sets + '  ｜  ' : ''}${sc.g.a}-${sc.g.b}  ｜  ${ptText(st, 'a')}-${ptText(st, 'b')}${sc.tb ? (sc.mtb ? '  (10pt TB)' : '  (TB)') : ''}${sc.fault ? '  ｜  2ndサーブ' : ''}`;
@@ -153,10 +158,19 @@ function render() {
   }
   $('tbLbl').textContent = `${st.rules.games}-${st.rules.games}でタイブレーク`;
   $('dblBox').hidden = !st.dbl.on;
+  $('ueRow').hidden = !st.rules.ueRec;
+  for (const side of ['a','b']) {
+    const k = side.toUpperCase();
+    $('ue' + k).textContent = t[side] + ' のエラー';
+    $('finish' + k).textContent = t[side] + ' の勝利';
+    $('ue' + k).disabled = $('pt' + k).disabled = !!sc.win;
+  }
+  $('finish').disabled = $('srv2').disabled = !!sc.win;
+  for (const id of ['pA','pB']) $(id).closest('label').hidden = st.dbl.on;
   renderNowBar(sc);
   $('endBtn').textContent = st.ending.on ? '終了画面を消す' : '終了画面を出す';
   $('endBtn').classList.toggle('on', st.ending.on);
-  $('endHint').hidden = !(st.ending.on && st.ending.res && !String(st.pub.results || '').trim());
+  $('endHint').hidden = !(st.ending.on && st.ending.res && !publishedDisplay(st.pub).results.trim());
   $('standbyBtn').textContent = st.standby.on ? '待機画面を消す' : '待機画面を出す';
   $('standbyBtn').classList.toggle('on', st.standby.on);
   $('guideBtn').textContent = st.guide.on ? '案内を消す' : '案内を出す';
@@ -206,10 +220,12 @@ if (isConfigured) {
   watchCourt(court, raw => {
     courtEmpty = raw === null;
     if (courtEmpty) { maybeSeed(); return; }
+    savedLayout = raw.savedLayout || null;
+    $('loadLayout').disabled = !savedLayout;
     const next = normalize(raw, court);
     // 自分がいま入力している下書きは、送信待ちの間だけ手元の内容を優先する。
     // ただし最初の1回はサーバーの内容をそのまま受け取る（手元はまだ初期値のため）
-    if (loaded && draftPending) next.draft = st.draft;
+    if (loaded && (draftPending || gestureActive)) next.draft = st.draft;
     if (loaded && nameTimer) next.name = st.name;
     if (loaded && dblTimer) next.dbl = st.dbl;
     if (loaded && standbyTimer) next.standby = st.standby;
@@ -286,46 +302,75 @@ function renderNowBar(sc) {
 
 /* ---------- 下書き画面のドラッグ移動・拡大縮小 ---------- */
 let editing = false;
-stages.draft.querySelectorAll('.w').forEach(w => {
-  w.addEventListener('pointerdown', e => {
-    if (!editing) return;
-    e.preventDefault();
-    const id = w.dataset.id, L = D().lay[id], S = stages.draft.S,
-      sx = e.clientX, sy = e.clientY, odx = L.dx, ody = L.dy, os = L.s;
-    const resize = e.target.classList.contains('hdl'), natW = w.offsetWidth;
-    // 右端・下端を基準にしているパーツは、つまみが内側に付くので向きが逆になる
-    const grow = ANCHOR[id].h === 'left' ? 1 : -1;
-    w.setPointerCapture(e.pointerId);
-    const mv = ev => {
-      const dx = (ev.clientX - sx) / S, dy = (ev.clientY - sy) / S;
-      if (resize) L.s = Math.max(.3, Math.min(3, (natW * os + grow * dx) / natW));
-      else {
-        L.dx = Math.round(Math.max(-1800, Math.min(1800, odx + dx)));
-        L.dy = Math.round(Math.max(-1000, Math.min(1000, ody + dy)));
-      }
-      place(w, L);
-    };
-    const up = () => {
-      w.removeEventListener('pointermove', mv);
-      w.removeEventListener('pointerup', up);
-      w.removeEventListener('pointercancel', up);
-      commitDraft();
-    };
-    w.addEventListener('pointermove', mv);
-    w.addEventListener('pointerup', up);
-    w.addEventListener('pointercancel', up);
-  });
+const stage = stages.draft;
+const fingers = new Map();
+let part, start;
+function measure() {
+  const [a,b] = [...fingers.values()];
+  return b ? { x:(a.x+b.x)/2, y:(a.y+b.y)/2, distance:Math.hypot(a.x-b.x,a.y-b.y) } : a;
+}
+function beginGesture() {
+  start = { ...measure(), ...D().lay[part.dataset.id] };
+}
+stage.addEventListener('pointerdown', e => {
+  if (!editing || fingers.size >= 2) return;
+  if (!fingers.size) {
+    part = e.target.closest('.w');
+    if (!part) return;
+    part.dataset.resize = String(e.target.classList.contains('hdl'));
+  }
+  e.preventDefault();
+  gestureActive = true;
+  stage.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,{ x:e.clientX, y:e.clientY });
+  beginGesture();
 });
+stage.addEventListener('pointermove', e => {
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId,{ x:e.clientX, y:e.clientY });
+  const now = measure(), id = part.dataset.id, L = D().lay[id];
+  const dx = (now.x-start.x)/stage.S, dy = (now.y-start.y)/stage.S;
+  if (fingers.size === 2 || part.dataset.resize !== 'true') {
+    L.dx = clampOff(start.dx + dx,1800); L.dy = clampOff(start.dy + dy,1000);
+  }
+  if (fingers.size === 2 && start.distance > 0) L.s = num(start.s * now.distance/start.distance,.3,3,1);
+  else if (part.dataset.resize === 'true') L.s = num(start.s + dx*(ANCHOR[id].h === 'right' ? -1 : 1)/part.offsetWidth,.3,3,1);
+  place(part,L);
+});
+function endGesture(e) {
+  if (!fingers.delete(e.pointerId)) return;
+  if (fingers.size) { part.dataset.resize = 'false'; beginGesture(); }
+  else { gestureActive = false; commitDraft(); }
+}
+stage.addEventListener('lostpointercapture',endGesture);
+stage.addEventListener('pointerup',endGesture);
+stage.addEventListener('pointercancel',endGesture);
+
+const layoutFields = ['lay','bugNameSize','bugNameW','playerBand','playerBandOpa','playerBandH','freeBand','resBand'];
+$('saveLayout').onclick = async () => {
+  if (tooEarly() || (savedLayout && !confirm('保存済みの配置を上書きしますか？'))) return;
+  const layout = Object.fromEntries(layoutFields.map(k => [k,clone(D()[k])]));
+  try { await writeSub(court,'savedLayout',layout); toast('このコートの配置を保存しました。'); }
+  catch (err) { toast('配置を保存できませんでした：' + err.message); }
+};
+$('loadLayout').onclick = () => {
+  if (!savedLayout || tooEarly()) return;
+  const restored = normalize({ draft:savedLayout },court).draft;
+  layoutFields.forEach(k => { D()[k] = restored[k]; });
+  fillForm(); commitDraft(); toast('保存した配置を下書きに読み込みました。');
+};
 $('editBtn').onclick = () => {
   editing = !editing;
+  stage.style.touchAction = editing ? "none" : "";
   stages.draft.classList.toggle('edit', editing);
+  $('monitors').classList.toggle('editing', editing);
   $('editBtn').classList.toggle('on', editing);
   $('editBtn').textContent = editing ? '編集を終了' : 'レイアウト編集';
 };
 
 /* 位置は「初期位置からのずれ」で持つ。0 が初期位置で、
    プラスにすると右・下へ動く（配信画面 1920x1080 換算のピクセル） */
-const CORNER = { results: '左上', bug: '右上', player: '右下', free: '左下' };
+const CORNER = { stats: '中央上', guide: '左上', results: '左上', bug: '右上', player: '右下', free: '左下' };
 const clampOff = (v, max) => Math.round(Math.max(-max, Math.min(max, Number(v) || 0)));
 
 function renderLay() {
@@ -381,12 +426,19 @@ function renderLay() {
 }
 
 /* ---------- 入力欄との結びつけ ---------- */
+$('code').addEventListener('change', e => {
+  const code = e.target.value.trim().toUpperCase();
+  if (/^(S|D)[0-9]*$/.test(code)) {
+    $('dblOn').checked = code.startsWith('D');
+    $('dblOn').dispatchEvent(new Event('change'));
+  }
+});
 const binds = [
   ['tA', v => D().teams.a = v, () => D().teams.a],
   ['tB', v => D().teams.b = v, () => D().teams.b],
   ['pA', v => D().m.pA = v, () => D().m.pA],
   ['pB', v => D().m.pB = v, () => D().m.pB],
-  ['code', v => D().m.code = v, () => D().m.code],
+  ['code', v => { D().m.code = v; }, () => D().m.code],
   ['lbl', v => D().m.lbl = v, () => D().m.lbl],
   ['bugNameSize', v => (D().bugNameSize = Math.min(64, Math.max(20, Number(v) || 48))), () => D().bugNameSize],
   ['bugNameW', v => (D().bugNameW = Math.min(480, Math.max(120, Number(v) || 190))), () => D().bugNameW],
@@ -396,7 +448,13 @@ const binds = [
   ['results', v => D().results = v, () => D().results],
   ['free', v => D().free = v, () => D().free],
 ];
-binds.forEach(([id, set]) => $(id).addEventListener('input', e => { set(e.target.value); commitDraft(); }));
+binds.forEach(([id, set, get]) => $(id).addEventListener('input', e => {
+  if (['code','tA','tB'].includes(id) && e.target.value !== get()) {
+    D().fixtureId = ''; D().fixtureMatch = '';
+  }
+  set(e.target.value);
+  commitDraft();
+}));
 
 /* スタッツ表示用に、いまの試合のポイントを追いかける（出しているときだけ読む） */
 let panelPoints = [];
@@ -573,6 +631,11 @@ dblFields.forEach(([id, key]) => {
   $(id).addEventListener('input', e => {
     if (tooEarly()) { e.target.value = st.dbl.names[key]; return; }
     st.dbl.names[key] = e.target.value;
+    const side = key[0];
+    const field = 'p' + side.toUpperCase();
+    D().m[field] = [st.dbl.names[side + '1'], st.dbl.names[side + '2']].filter(Boolean).join('・');
+    $(field).value = D().m[field];
+    wDraft();
     render();
     clearTimeout(dblTimer);
     dblTimer = setTimeout(() => { dblTimer = null; wDbl(); }, 300);
@@ -581,6 +644,12 @@ dblFields.forEach(([id, key]) => {
 $('dblOn').addEventListener('change', e => {
   if (tooEarly()) { e.target.checked = st.dbl.on; return; }
   st.dbl.on = e.target.checked;
+  if (st.dbl.on) for (const side of ['a','b']) {
+    const names = D().m['p' + side.toUpperCase()].split('・');
+    if (!st.dbl.names[side + '1']) st.dbl.names[side + '1'] = names[0] || '';
+    if (!st.dbl.names[side + '2']) st.dbl.names[side + '2'] = names[1] || '';
+  }
+  fillForm();
   render();
   wDbl();
 });
@@ -617,6 +686,7 @@ const draftChecks = [
 const ruleChecks = [
   ['tb', v => st.rules.tb = v, () => st.rules.tb],
   ['mtb', v => st.rules.mtb = v, () => st.rules.mtb],
+  ['ueRec', v => st.rules.ueRec = v, () => st.rules.ueRec],
   ['svRec', v => st.rules.svRec = v, () => st.rules.svRec],
 ];
 draftChecks.forEach(([id, set]) => $(id).addEventListener('change', e => { set(e.target.checked); commitDraft(); }));
@@ -654,6 +724,9 @@ function fillForm() {
 
 /* ---------- ボタン ---------- */
 $('publish').onclick = () => {
+  if (st.matchId && (st.pub.fixtureId !== st.draft.fixtureId || st.pub.fixtureMatch !== st.draft.fixtureMatch)) {
+    toast('別の試合予定に切り替える前に、現在の試合をリセットしてください。'); return;
+  }
   st.pub = clone(st.draft);
   render();
   wPub();
@@ -674,28 +747,24 @@ function matchInfo() {
     players: { a: d.m.pA, b: d.m.pB },
     code: d.m.code,
     lbl: d.m.lbl,
-    rules: { sets: st.rules.sets, games: st.rules.games, noAd: !!st.rules.noAd, tb: !!st.rules.tb, mtb: !!st.rules.mtb, svRec: !!st.rules.svRec },
+    rules: { sets: st.rules.sets, games: st.rules.games, noAd: !!st.rules.noAd, tb: !!st.rules.tb, mtb: !!st.rules.mtb, svRec: !!st.rules.svRec, ueRec: !!st.rules.ueRec },
     dbl: st.dbl.on ? { on: true, names: { ...st.dbl.names } } : { on: false },
   };
 }
 
-function ensureMatch() {
-  if (st.matchId) return st.matchId;
-  const id = newMatchId(court);
-  st.matchId = id;
-  send(writeSub(court, 'matchId', id));
-  send(writeMatchMeta(id, { ...matchInfo(), startedAt: Date.now() }));
-  return id;
+function startMatchMeta() {
+  if (st.matchId) return {};
+  st.matchId = newMatchId(court);
+  return { ...matchInfo(), startedAt: Date.now() };
 }
 
 /* 選手名やルールを変えたら、記録側の見出しも合わせておく */
 function refreshMatchInfo() {
-  if (st.matchId && loaded) send(updateMatchMeta(st.matchId, matchInfo()));
+  if (!st.sc.win && st.matchId && loaded) send(updateMatchMeta(st.matchId, matchInfo()));
 }
 
 /* tag … 'ace'（サービスエース）/ 'svp'（サービスポイント）。どちらでもなければ空 */
-function logPoint(before, side, df, tag) {
-  const id = ensureMatch();
+function pointRecord(before, side, df, tag) {
   const rec = {
     t: Date.now(), // 時刻。配信動画の該当箇所を探すのにも使える
     w: side, //      ポイントを取った側
@@ -708,13 +777,14 @@ function logPoint(before, side, df, tag) {
   if (before.tb) rec.tb = true;
   if (before.mtb) rec.mtb = true;
   if (df) rec.df = true;
+  if (tag === 'ue') rec.ue = true;
   if (tag === 'ace') rec.ace = true;
   else if (tag === 'svp') rec.svp = true;
   if (st.dbl.on) {
     rec.sp = serverPlayer(before, st.dbl); // サーブした人（0 or 1）
     rec.rp = returnerPlayer(before, st.dbl); // リターンした人
   }
-  send(appendPoint(id, rec));
+  return rec;
 }
 
 function scorePoint(side, df, tag) {
@@ -722,18 +792,40 @@ function scorePoint(side, df, tag) {
   const before = clone(st.sc);
   if (!addPoint(st, side)) return;
   st.sc.fault = false;
-  logPoint(before, side, df, tag);
-  const justWon = st.sc.win && !before.win;
-  commitScore();
-  if (justWon) {
-    send(updateMatchMeta(st.matchId, {
-      endedAt: Date.now(),
-      winner: st.sc.win,
-      score: st.sc.done.map(setStr).join(' '),
-    }));
-  }
+  const event = { meta: startMatchMeta(), point: pointRecord(before, side, df, tag) };
+  if (st.sc.win) finishEvent(event);
+  else { send(saveScoreEvent(court, st, event)); render(); }
 }
 
+function finishEvent(event) {
+  const winner = st.sc.win;
+  const sets = st.sc.done.map(setStr);
+  if (st.sc.manual && (st.sc.g.a || st.sc.g.b || !sets.length)) sets.push(st.sc.g.a + '-' + st.sc.g.b);
+  const score = sets.join(' ') + (st.sc.manual ? '（手動終了）' : '');
+  const line = resultLine(st, st.pub) + '　勝利：' + st.pub.teams[winner];
+  Object.assign(event.meta, { endedAt: Date.now(), winner, score });
+  event.result = { code: st.pub.m.code, line };
+  const write = saveScoreEvent(court, st, event);
+  render();
+  send(write);
+}
+
+$('finish').onclick = () => { if (!tooEarly() && !st.sc.win) $('finishDialog').showModal(); };
+$('finishCancel').onclick = () => $('finishDialog').close();
+for (const side of ['a','b']) {
+  $('finish' + side.toUpperCase()).onclick = () => {
+    $('finishDialog').close();
+    if (tooEarly() || st.sc.win) return;
+    const meta = startMatchMeta();
+    st.hist.push(JSON.stringify(st.sc));
+    st.sc.win = side;
+    st.sc.manual = true;
+    finishEvent({ meta });
+  };
+}
+
+$('ueA').onclick = () => scorePoint('b', false, 'ue');
+$('ueB').onclick = () => scorePoint('a', false, 'ue');
 $('ptA').onclick = () => scorePoint('a');
 $('ptB').onclick = () => scorePoint('b');
 
@@ -758,14 +850,20 @@ $('fault').onclick = () => {
 $('undo').onclick = () => {
   const h = st.hist.pop();
   if (!h) return;
+  const key = st.sc.pointKey;
+  const wasFinished = !!st.sc.win;
   const beforeN = st.sc.n || 0;
   st.sc = JSON.parse(h);
   const removed = beforeN - (st.sc.n || 0);
-  if (removed > 0) send(removeLastPoints(st.matchId, removed));
-  commitScore();
+  if (!st.matchId) { commitScore(); return; }
+  if (removed > 0 && !key) send(removeLastPoints(st.matchId, removed));
+  const event = wasFinished ? { meta:{ endedAt:null, winner:null, score:null }, result:null } : {};
+  if (removed > 0 && key) event.removedKey = key;
+  send(saveScoreEvent(court, st, event));
+  render();
 };
 const swapServeTeam = () => { if (tooEarly()) return; st.sc.srv = oth(st.sc.srv); render(); wSc(); };
-$('srv').onclick = swapServeTeam;
+
 $('srv2').onclick = swapServeTeam;
 
 let armed = null;
@@ -776,13 +874,18 @@ $('reset').onclick = () => {
     return;
   }
   clearTimeout(armed); armed = null; $('reset').textContent = '試合をリセット';
-  st.hist.push(JSON.stringify(st.sc));
+  st.hist = [];
   // ここまでを1試合として区切り、次のポイントから新しい試合として記録する
-  if (st.matchId && (st.sc.n || 0) > 0) send(updateMatchMeta(st.matchId, { endedAt: Date.now() }));
+  if (!st.sc.win && st.matchId && (st.sc.n || 0) > 0) send(updateMatchMeta(st.matchId, { endedAt: Date.now() }));
   st.matchId = '';
-  send(writeSub(court, 'matchId', ''));
+  const previousFixture = st.pub.fixtureId, previousEvent = st.pub.fixtureMatch;
   st.sc = emptyScore();
-  commitScore();
+  st.pub.fixtureId = st.pub.fixtureMatch = '';
+  if (st.draft.fixtureId === previousFixture && st.draft.fixtureMatch === previousEvent) {
+    st.draft.fixtureId = st.draft.fixtureMatch = '';
+  }
+  send(writeMany(court, { 'pub/fixtureId': '', 'pub/fixtureMatch': '', 'draft/fixtureId': st.draft.fixtureId, 'draft/fixtureMatch': st.draft.fixtureMatch, matchId: '', sc: st.sc, hist: null }));
+  render();
 };
 $('addResult').onclick = () => {
   const d = D(), line = resultLine(st, d), code = d.m.code.trim();
@@ -840,11 +943,12 @@ function showTab(name) {
     b.setAttribute('aria-selected', String(on));
     $('tab-' + b.dataset.tab).hidden = !on;
   }
+  if (name !== 'look' && editing) $('editBtn').click();
   try { localStorage.setItem(TAB_KEY, name); } catch (e) { /* 使えなくても困らない */ }
 }
 
 tabBtns.forEach((b, i) => {
-  b.onclick = () => showTab(b.dataset.tab);
+  b.onclick = () => { showTab(b.dataset.tab); window.scrollTo(0,0); };
   // 左右キーでも切り替えられるようにする
   b.onkeydown = e => {
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -899,6 +1003,9 @@ async function applyPlan() {
     const m = f && f.matches.find(x => x.id === mt);
     if (!m) { toast('その予定が見つかりませんでした。消された可能性があります。'); return; }
 
+    if (st.matchId && !st.sc.win && st.sc.n > 0) {
+      toast('試合進行中です。次の予定は現在の試合を終了し、リセットしてから開いてください。'); return;
+    }
     if ((st.sc.n || 0) > 0 && !confirm(
       `このコートは試合の途中です（${st.sc.n}ポイント記録済み）。
 `
@@ -908,8 +1015,10 @@ async function applyPlan() {
 
     const r = planToDraft(f, m, court, st.draft);
     st.draft = r.draft;
+    st.draft.fixtureId = fx;
+    st.draft.fixtureMatch = mt;
     st.rules = r.rules;
-    st.dbl = r.dbl;
+    st.dbl = normalize({ dbl:r.dbl },court).dbl;
     fillForm();
     render();
     send(writeMany(court, { draft: st.draft, rules: st.rules, dbl: st.dbl }));
@@ -1019,15 +1128,13 @@ $('pickOk').onclick = () => {
   commitDraft();
 
   /* 2人選んだときは、分析用のダブルスの欄にも入れておく */
-  if (names.length === 2) {
+  if (names.length === 2 || st.dbl.on) {
     const keys = side === 'a' ? ['a1', 'a2'] : ['b1', 'b2'];
     const ids = side === 'a' ? ['dA1', 'dA2'] : ['dB1', 'dB2'];
-    keys.forEach((k, i) => { st.dbl.names[k] = names[i]; });
-    ids.forEach((id, i) => { $(id).value = names[i]; });
-    wDbl();
-    toast(st.dbl.on
-      ? `${label} を入れました。ダブルスの欄にも入れています。`
-      : `${label} を入れました。ダブルスとして記録するなら「試合中」タブでチェックを入れてください。`);
+    keys.forEach((k, i) => { st.dbl.names[k] = names[i] || ''; });
+    ids.forEach((id, i) => { $(id).value = names[i] || ''; });
+    st.dbl.on = true; fillForm(); render(); wDbl();
+    toast('ダブルスの選手名を更新しました。');
   }
   closePicker();
 };

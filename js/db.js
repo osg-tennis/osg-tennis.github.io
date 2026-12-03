@@ -61,6 +61,49 @@ export function writeMany(court, obj) {
   return update(courtRef(court), obj);
 }
 
+/* 得点・記録・試合結果を同じ更新にまとめる。取り消しも同じ経路を使う。 */
+export function saveScoreEvent(court, st, { meta = {}, result, point, removedKey }) {
+  const root = 'courts/' + court;
+  const path = 'matchPoints/' + st.matchId;
+  const patch = {};
+  if (point) {
+    const key = push(ref(db, path)).key;
+    st.sc.pointKey = key;
+    patch[path + '/' + key] = point;
+  }
+  if (removedKey) patch[path + '/' + removedKey] = null;
+  patch[root + '/matchId'] = st.matchId;
+  patch[root + '/sc'] = st.sc;
+  patch[root + '/hist'] = st.hist.length ? st.hist : null;
+  for (const [key,value] of Object.entries(meta)) patch['matchList/' + st.matchId + '/' + key] = value;
+  if (result !== undefined && st.pub.fixtureId && st.pub.fixtureMatch)
+    patch['teamResults/' + st.pub.fixtureId + '/' + st.pub.fixtureMatch] = result;
+  return update(ref(db), patch);
+}
+
+/* 予定が同じ配信だけに、そのカードの確定結果を重ねる。 */
+export function teamResultDisplay(redraw) {
+  let current = '', stop, lines = {};
+  return display => {
+    const id = display.fixtureId;
+    if (current !== id) {
+      if (stop) stop();
+      current = id;
+      lines = {};
+      if (id) stop = watchPath('teamResults/' + id, value => {
+        if (current === id) { lines = value || {}; redraw(); }
+      });
+    }
+    const rows = String(display.results || '').split('\n').filter(Boolean);
+    for (const entry of Object.values(lines)) {
+      if (!entry?.code || !entry.line) continue;
+      const i = rows.findIndex(row => row.startsWith(entry.code + ' '));
+      if (i < 0) rows.push(entry.line); else rows[i] = entry.line;
+    }
+    return { ...display, results: rows.join('\n') };
+  };
+}
+
 /* コートの表示名だけを読む（入口ページ用） */
 export async function readCourtName(court) {
   try {
@@ -118,7 +161,8 @@ export async function removeLastPoints(matchId, n = 1) {
 
 /* 試合の一覧（新しい順） */
 export async function listMatches(limit = 200) {
-  const snap = await get(query(ref(db, 'matchList'), orderByChild('startedAt'), limitToLast(limit)));
+  const path = ref(db, 'matchList');
+  const snap = await get(limit == null ? path : query(path, orderByChild('startedAt'), limitToLast(limit)));
   const v = snap.val() || {};
   return Object.entries(v)
     .map(([id, m]) => ({ id, ...m }))

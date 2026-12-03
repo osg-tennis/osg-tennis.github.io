@@ -115,7 +115,7 @@ export function analyse(points, meta) {
   const rules = (meta && meta.rules) || { sets: 3, games: 6, noAd: false, tb: true, mtb: false };
   const sides = ['a', 'b'];
   const blank = () => ({
-    won: 0,
+    won: 0, ue: 0,
     serve: { total: 0, first: 0, firstWon: 0, secondWon: 0, df: 0, ace: 0, svp: 0 },
     ret: { firstFaced: 0, firstWon: 0, secondFaced: 0, secondWon: 0 },
     bp: { faced: 0, lost: 0, chances: 0, converted: 0 },
@@ -138,6 +138,7 @@ export function analyse(points, meta) {
   for (const p of points) {
     const srv = p.s, rec = OTHER(srv);
     S[p.w].won++;
+    if (p.ue) S[OTHER(p.w)].ue++;
 
     // 連続ポイント
     if (run.side === p.w) run.n++;
@@ -292,7 +293,7 @@ export function dblLabel(meta, team, idx) {
 
 /* 表計算ソフトで開けるように CSV にする */
 export function toCsv(points, meta) {
-  const head = ['順番', '時刻', 'セット', 'ゲーム', 'ポイント', 'サーバー', 'コートサイド', '1st/2nd', 'ダブルフォルト', 'サーブで決着', 'タイブレーク', 'サーブした人', 'リターンした人', '取った側'];
+  const head = ['順番', '時刻', 'セット', 'ゲーム', 'ポイント', 'サーバー', 'コートサイド', '1st/2nd', 'ダブルフォルト', 'サーブで決着', 'タイブレーク', 'サーブした人', 'リターンした人', '取った側', 'アンフォースドエラーをした側'];
   const rows = points.map((p, i) => [
     i + 1,
     new Date(p.t).toLocaleString('ja-JP'),
@@ -308,6 +309,7 @@ export function toCsv(points, meta) {
     p.sp === 0 || p.sp === 1 ? dblLabel(meta, p.s, p.sp) : '',
     p.rp === 0 || p.rp === 1 ? dblLabel(meta, p.s === 'a' ? 'b' : 'a', p.rp) : '',
     p.w === 'a' ? (meta.teams ? meta.teams.a : 'A') : meta.teams ? meta.teams.b : 'B',
+    p.ue ? (meta.teams?.[OTHER(p.w)] || OTHER(p.w).toUpperCase()) : '',
   ]);
   return [head, ...rows]
     .map(r => r.map(c => (/[",\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c)).join(','))
@@ -357,6 +359,7 @@ export function panelRows(points, meta) {
     rows.push(['サービスエース', String(A.serve.ace), String(B.serve.ace)]);
     rows.push(['サービスポイント', String(A.serve.svp), String(B.serve.svp)]);
   }
+  if (meta?.rules?.ueRec || A.ue || B.ue) rows.push(['アンフォースドエラー', String(A.ue), String(B.ue)]);
   rows.push(
     ['ダブルフォルト', String(A.serve.df), String(B.serve.df)],
     ['ブレークポイント', `${A.bp.converted} / ${A.bp.chances}`, `${B.bp.converted} / ${B.bp.chances}`],

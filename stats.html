@@ -30,43 +30,21 @@
 </head>
 <body>
 
-<div class="gate" id="gate" hidden>
-  <form id="loginForm" autocomplete="on" onsubmit="return false">
+<div class="gate" id="gate">
+  <form id="loginForm" onsubmit="return false">
     <h2>OSG スコア分析</h2>
-    <p class="note">配信チームのメールアドレスとパスワードでログインしてください。</p>
-    <label>メールアドレス<input type="email" id="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
-    <label>パスワード<input type="password" id="pass" autocomplete="current-password" required></label>
+    <label>閲覧用の合言葉<input id="pass" type="password" inputmode="numeric" required></label>
     <p class="err" id="loginErr" role="alert"></p>
-    <button class="primary" type="submit" id="loginBtn">ログイン</button>
-    <p class="note"><a href="login.html">入力欄を触ると画面が消えるときは、軽い画面でログイン</a></p>
-    <p class="note"><a href="check.html">ログインがうまくいかないときは、動作チェックを開く</a></p>
+    <button class="primary" type="submit">分析を開く</button>
   </form>
 </div>
-
-<div class="shell" id="app">
+<main class="shell" id="app" hidden>
   <header class="top">
-    <div class="brand">
-      <span class="tally">LIVE</span>
-      <h1>スコア分析</h1>
-    </div>
-    <div class="row top-nav">
-      <a class="btn-wrap" href="teams.html"><button type="button" class="ghost">名簿</button></a>
-      <a class="btn-wrap" href="plans.html"><button type="button" class="ghost">試合予定</button></a>
-      <a class="btn-wrap" href="index.html"><button type="button" class="ghost">コート一覧へ</button></a>
-      <button type="button" class="ghost" id="logout">ログアウト</button>
-    </div>
+    <div class="brand"><h1>スコア分析</h1></div>
+    <nav class="row top-nav"><a href="stats.html">試合一覧</a><a href="?view=players">選手一覧</a></nav>
   </header>
-
-  <div class="layout">
-    <section class="card pick" id="pick">
-      <h2>Matches<span>試合を選ぶ</span></h2>
-      <div class="mlist" id="mlist"><p class="empty">読み込み中…</p></div>
-    </section>
-
-    <div class="detail" id="detail"><section class="card"><p class="empty">左の一覧から試合を選んでください。</p></section></div>
-  </div>
-</div>
-
+  <div id="detail" class="detail" aria-live="polite"></div>
+</main>
 <script type="module" src="js/stats-page.js"></script>
 </body>
 </html>
