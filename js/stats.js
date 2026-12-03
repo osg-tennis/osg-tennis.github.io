@@ -315,12 +315,35 @@ export function toCsv(points, meta) {
 }
 
 
+/* ---------- セットで絞る ----------
+   記録の set は0始まり（0 が第1セット）。
+   set に null か -1 を渡すと、試合全体をそのまま返す。 */
+
+export function setCount(points) {
+  let n = 0;
+  for (const p of points || []) n = Math.max(n, (Number(p.set) || 0) + 1);
+  return n;
+}
+
+export function pointsOfSet(points, set) {
+  const i = set == null ? -1 : Number(set);
+  if (!(i >= 0)) return points || [];
+  return (points || []).filter(p => (Number(p.set) || 0) === i);
+}
+
+/* 画面に出す名前。'全体' か '第2セット' */
+export function setLabel(set) {
+  const i = set == null ? -1 : Number(set);
+  return i >= 0 ? `第${i + 1}セット` : '全体';
+}
+
 /* ---------- 配信画面に出すスタッツ ----------
    映像の上で一目で読める量に絞る。表示は js/parts.js が行う。 */
 /* ポイントがまだ1つも無くても、6行そのままを「–」で返す。
    こうしないと「スタッツを出す」を押しても画面に何も出ず、壊れたように見える。 */
 export function panelRows(points, meta) {
-  const r = analyse(points || [], meta);
+  /* meta.set があれば、そのセットだけを集計する（-1 や未指定なら全体） */
+  const r = analyse(pointsOfSet(points || [], meta && meta.set), meta);
   const A = r.stats.a, B = r.stats.b;
   const pc = v => (v == null ? '–' : v + '%');
   const rows = [

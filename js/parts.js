@@ -98,7 +98,8 @@ export function defaultState(court = 'A') {
        スコア操作と同じく、押した瞬間に配信へ出る（下書きを通さない） */
     standby: { on: false, text: 'まもなく試合開始です' },
     /* 配信画面に出すスタッツ。opa は背景の濃さ（%）で、下げると映像が透ける */
-    statsPanel: { on: false, opa: 70 },
+    /* set … -1 で試合全体、0 以上でそのセットだけ（0 が第1セット） */
+    statsPanel: { on: false, opa: 70, set: -1 },
     /* ほかのコートの配信へ誘導する案内。待機画面やスタッツと同じく即時反映。
        url を入れると QR コードも出せる（QR は読み込めなければ文字だけになる） */
     guide: { on: false, text: 'ほかのコートでも LIVE 配信中', url: '', qr: true },
@@ -162,6 +163,7 @@ export function normalize(raw, court = 'A') {
   st.sc.win = raw && raw.sc && raw.sc.win ? raw.sc.win : null;
   st.statsPanel.on = !!st.statsPanel.on;
   st.statsPanel.opa = Math.min(100, Math.max(0, Number(st.statsPanel.opa) ?? 70));
+  st.statsPanel.set = Number.isFinite(Number(st.statsPanel.set)) ? Math.max(-1, Math.trunc(Number(st.statsPanel.set))) : -1;
   st.live.on = !!st.live.on;
   st.live.yt = String(st.live.yt || '').trim();
   st.guide.on = !!st.guide.on;
@@ -518,7 +520,9 @@ function renderStats(el, d, panel) {
     x.textContent = txt;
     return x;
   };
-  head.append(mk('st-nm', d.teams.a), mk('st-ttl', 'MATCH STATS'), mk('st-nm', d.teams.b));
+  const set = Number(panel.set);
+  const title = set >= 0 ? `SET ${set + 1} STATS` : 'MATCH STATS';
+  head.append(mk('st-nm', d.teams.a), mk('st-ttl', title), mk('st-nm', d.teams.b));
   el.appendChild(head);
 
   for (const [lab, a, b] of panel.rows) {

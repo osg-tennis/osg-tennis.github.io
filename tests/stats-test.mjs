@@ -1,5 +1,5 @@
 import { defaultState, addPoint, oth } from "../js/parts.js";
-import { analyse, groupGames, winsGameIf, courtSide, panelRows, toCsv } from "../js/stats.js";
+import { analyse, groupGames, winsGameIf, courtSide, panelRows, toCsv, setCount, pointsOfSet, setLabel } from "../js/stats.js";
 
 let fail=0;
 const ok=(c,m)=>{ if(!c){console.log("NG:",m);fail++} else console.log("ok:",m) };
@@ -238,6 +238,41 @@ const cell = (rows, label) => rows.find(r => r[0] === label);
   ok(lines[1].includes("エース"), "1本目はエース");
   ok(lines[2].includes("サービスポイント"), "2本目はサービスポイント");
   ok(lines[3].split(",")[9]==="", "ふつうの得点は空欄");
+}
+
+/* ---------- セットごとに見る ---------- */
+{
+  /* 1セット6ゲームで、第1セットは b が 6-0、第2セットは a が先に4ポイント取る */
+  const acts = [];
+  for (let g = 0; g < 6; g++) for (let i = 0; i < 4; i++) acts.push("b"); // 第1セットを b が取る
+  acts.push("a","a","a","a");                                            // 第2セットの最初のゲーム
+  const { recs } = run(acts, { sets: 3, games: 6 });
+
+  ok(setCount(recs) === 2, "2セット分の記録があると数えられる");
+  ok(setCount([]) === 0, "記録が無ければ0セット");
+  ok(pointsOfSet(recs, 0).length === 24, "第1セットは24ポイント");
+  ok(pointsOfSet(recs, 1).length === 4, "第2セットは4ポイント");
+  ok(pointsOfSet(recs, -1).length === recs.length, "-1 なら全部");
+  ok(pointsOfSet(recs, null).length === recs.length, "null でも全部");
+  ok(setLabel(-1) === "全体" && setLabel(1) === "第2セット", "セットの名前");
+
+  const all = analyse(recs, meta());
+  const s1 = analyse(pointsOfSet(recs, 0), meta());
+  const s2 = analyse(pointsOfSet(recs, 1), meta());
+  ok(all.stats.a.won === 4 && all.stats.b.won === 24, "全体の獲得ポイント");
+  ok(s1.stats.a.won === 0 && s1.stats.b.won === 24, "第1セットは b が全部取っている");
+  ok(s2.stats.a.won === 4 && s2.stats.b.won === 0, "第2セットは a が全部取っている");
+  ok(s1.games.length === 6, "第1セットは6ゲーム");
+
+  /* 配信の表もセットで絞れる */
+  const rAll = panelRows(recs, meta());
+  const r2 = panelRows(recs, { ...meta(), set: 1 });
+  const cellOf = (rows, label) => rows.find(x => x[0] === label);
+  ok(cellOf(rAll, "獲得ポイント")[1] === "4", "全体では a は4ポイント");
+  ok(cellOf(r2, "獲得ポイント")[1] === "4" && cellOf(r2, "獲得ポイント")[2] === "0", "第2セットだけなら 4-0");
+  ok(cellOf(panelRows(recs, { ...meta(), set: 0 }), "獲得ポイント")[1] === "0", "第1セットだけなら a は0");
+  ok(panelRows(recs, { ...meta(), set: -1 }).length === rAll.length, "-1 は全体と同じ行数");
+  ok(panelRows([], { ...meta(), set: 0 }).length === 8, "記録が無くても行は返す");
 }
 
 console.log(fail?`\n${fail} 件 失敗`:"\nすべて成功");

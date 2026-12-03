@@ -32,9 +32,9 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
 
 function draw() {
   const st = Object.keys(raw).length ? normalize(raw, court) : defaultState(court);
-  const panel = { on: st.statsPanel.on, opa: st.statsPanel.opa, rows: [] };
+  const panel = { on: st.statsPanel.on, opa: st.statsPanel.opa, set: st.statsPanel.set, rows: [] };
   if (panel.on) {
-    panel.rows = panelRows(points, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl });
+    panel.rows = panelRows(points, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl, set: st.statsPanel.set });
   }
   renderCanvas(stage, st.pub, st.sc, st.rules, st.standby, panel, st.guide);
   followMatch(st.matchId, st.statsPanel.on);

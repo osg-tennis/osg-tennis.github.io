@@ -16,7 +16,7 @@ import {
   isConfigured, courtId, watchCourt, watchConnection, watchPath, writeSub, writeMany, seedIfEmpty,
   newMatchId, writeMatchMeta, updateMatchMeta, appendPoint, removeLastPoints, watchRoster, readFixture,
 } from './db.js';
-import { panelRows } from './stats.js';
+import { panelRows, setCount } from './stats.js';
 import { rosterList, pairLabel } from './roster.js';
 import { fixtureList, fixtureLabel, planToDraft } from './plans.js';
 import { mountGate } from './auth.js';
@@ -122,9 +122,9 @@ mountCanvas(stages.live, { court: true });
 /* ---------- 描画 ---------- */
 const dirty = () => JSON.stringify(st.draft) !== JSON.stringify(st.pub);
 function render() {
-  const panel = { on: st.statsPanel.on, opa: st.statsPanel.opa, rows: [] };
+  const panel = { on: st.statsPanel.on, opa: st.statsPanel.opa, set: st.statsPanel.set, rows: [] };
   if (panel.on) {
-    panel.rows = panelRows(panelPoints, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl });
+    panel.rows = panelRows(panelPoints, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl, set: st.statsPanel.set });
   }
   renderCanvas(stages.draft, st.draft, st.sc, st.rules, st.standby, panel, st.guide);
   renderCanvas(stages.live, st.pub, st.sc, st.rules, st.standby, panel, st.guide);
@@ -162,6 +162,7 @@ function render() {
   $('statsBtn').classList.toggle('on', st.statsPanel.on);
   /* 出しているのに記録が無いときだけ、数字が「–」になる理由を知らせる */
   $('statsHint').hidden = !(st.statsPanel.on && !panelPoints.length);
+  renderStatsSet();
   const dt = dirty();
   $('pubBar').classList.toggle('dirty', dt);
   $('pubMsg').textContent = dt
@@ -408,6 +409,25 @@ function followMatchPoints() {
     render();
   });
 }
+
+/* 見せるセットの選択肢。記録のあるセットぶんだけ並べる */
+function renderStatsSet() {
+  const sel = $('statsSet');
+  const n = Math.max(setCount(panelPoints), (st.sc.done || []).length + 1);
+  const want = [-1, ...Array.from({ length: n }, (_, i) => i)].join(',');
+  if (sel.dataset.v !== want) {
+    sel.dataset.v = want;
+    sel.innerHTML = `<option value="-1">全体</option>`
+      + Array.from({ length: n }, (_, i) => `<option value="${i}">第${i + 1}セット</option>`).join('');
+  }
+  if (document.activeElement !== sel) sel.value = String(st.statsPanel.set);
+}
+$('statsSet').addEventListener('change', e => {
+  if (tooEarly()) { e.target.value = String(st.statsPanel.set); return; }
+  st.statsPanel.set = Number(e.target.value);
+  render();
+  wStatsPanel();
+});
 
 /* スタッツ表示。押した瞬間に配信へ出す */
 const wStatsPanel = () => (tooEarly() ? null : send(writeSub(court, 'statsPanel', st.statsPanel)));

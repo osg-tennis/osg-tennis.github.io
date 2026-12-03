@@ -5,7 +5,7 @@
 
    画面表示と画像保存は同じ buildSheet() の結果を使うので、内容がずれない。 */
 
-import { analyse, momentum, toCsv, dblLabel, fixDoubles } from './stats.js';
+import { analyse, momentum, toCsv, dblLabel, fixDoubles, setCount, pointsOfSet, setLabel } from './stats.js';
 
 /* 画像を作るときに書体が揃っているよう、先に読み込んでおく */
 if (document.fonts && document.fonts.ready) document.fonts.ready.catch(() => {});
@@ -142,8 +142,12 @@ function winner(va, vb, better) {
 
 /* ---------- 画面に出す ---------- */
 /* タブは作らず縦に1本で並べる。共有リンクで開いた人がそのまま読み下せるように。 */
-export function renderSheet(root, points, meta, opts = {}) {
-  points = fixDoubles(points); // ダブルスの担当のずれを直してから集計する
+export function renderSheet(root, allPoints, meta, opts = {}) {
+  const full = fixDoubles(allPoints); // ダブルスの担当のずれを直してから集計する
+  /* セットで絞って見られるようにする。-1（既定）は試合全体 */
+  const sets = setCount(full);
+  const set = opts.set == null ? -1 : Number(opts.set);
+  const points = pointsOfSet(full, set);
   const r = analyse(points, meta);
   const secs = buildSheet(r, meta);
   const A = r.stats.a, B = r.stats.b;
@@ -205,8 +209,13 @@ export function renderSheet(root, points, meta, opts = {}) {
         </div>
       </header>
 
+      ${sets > 1 ? `<div class="settabs" role="tablist" aria-label="見るセット">
+        ${[-1, ...Array.from({ length: sets }, (_, i) => i)].map(i =>
+          `<button type="button" role="tab" data-set="${i}" aria-selected="${i === set}">${esc(setLabel(i))}</button>`).join('')}
+      </div>` : ''}
+
       <div class="sum">
-        <div><span>スコア</span><b>${esc(meta.score || '記録中')}</b></div>
+        <div><span>${set >= 0 ? '表示中' : 'スコア'}</span><b>${esc(set >= 0 ? setLabel(set) : (meta.score || '記録中'))}</b></div>
         <div><span>時間</span><b>${r.minutes != null ? r.minutes + '分' : '–'}</b></div>
         <div><span>ポイント</span><b>${A.won}-${B.won}</b></div>
         <div><span>ゲーム</span><b>${r.games.length}</b></div>
@@ -224,6 +233,9 @@ export function renderSheet(root, points, meta, opts = {}) {
     </section>`;
 
   const q = sel => root.querySelector(sel);
+  root.querySelectorAll('.settabs button').forEach(b => {
+    b.onclick = () => renderSheet(root, allPoints, meta, { ...opts, set: Number(b.dataset.set) });
+  });
   q('#csv').onclick = () => {
     download(new Blob(['﻿' + toCsv(points, meta)], { type: 'text/csv;charset=utf-8' }), `${meta.id || 'match'}.csv`);
   };
