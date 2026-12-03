@@ -1,0 +1,144 @@
+/* 選手ページ。詳細な試合分析と同じポイント記録から描画する。 */
+import { playerMatchStats, playerMetrics, ratePercent, summarizePlayer } from './player-stats.js';
+
+const escape = value => String(value ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const date = timestamp => timestamp ? new Date(timestamp).toLocaleDateString('ja-JP', { timeZone:'Asia/Tokyo' }) : '日付不明';
+const format = new Intl.NumberFormat('ja-JP', { maximumFractionDigits:1 });
+const percent = rate => rate?.total ? format.format(ratePercent(rate)) + '%' : '—';
+const sample = rate => rate?.total ? `${rate.won} / ${rate.total}` : '対象なし';
+const result = ({ m, p }) => !['a','b'].includes(m.winner) ? '勝敗未確定' : m.winner === p.side ? '勝利' : '敗戦';
+const link = id => '?' + new URLSearchParams({ match:id });
+
+const groups = [
+  { title:'サーブ', keys:['firstIn','serveFirst','serveSecond','doubleFault'] },
+  { title:'リターン', keys:['returnFirst','returnSecond','returnDeuce','returnAd'] },
+  { title:'勝負所', keys:['breakSave','breakConvert','tiebreak'] },
+];
+const trends = [
+  ['serve','return','サービスとリターン'],
+  ['serveFirst','serveSecond','1st・2ndサーブ'],
+  ['returnFirst','returnSecond','相手の1st・2ndサーブ'],
+  ['breakSave','breakConvert','ブレークポイント'],
+];
+
+function bar(key, rate, color = '') {
+  return `<div class="player-bar ${color}">
+    <div class="player-bar-label"><span>${playerMetrics[key]}</span><strong>${percent(rate)}</strong></div>
+    ${rate?.total ? `<progress aria-label="${playerMetrics[key]}" max="100" value="${ratePercent(rate)}"></progress>` : '<div class="player-empty-bar"></div>'}
+    <small>${sample(rate)}</small>
+  </div>`;
+}
+
+function comparison(rates) {
+  const lines = [];
+  for (const [one, two, context] of [
+    ['serveFirst','serveSecond','自分のサーブ'],
+    ['returnFirst','returnSecond','相手のサーブ'],
+  ]) {
+    if (rates[one].total < 15 || rates[two].total < 15) continue;
+    const delta = ratePercent(rates[one]) - ratePercent(rates[two]);
+    if (Math.abs(delta) < 5) continue;
+    const higher = delta > 0 ? '1st' : '2nd';
+    const lower = delta > 0 ? '2nd' : '1st';
+    lines.push(`<li>${context}では、${higher}の得点率が${lower}より <strong>${format.format(Math.abs(delta))}ポイント</strong>高い（1st ${sample(rates[one])}、2nd ${sample(rates[two])}）。</li>`);
+  }
+  return lines.length ? `<div class="player-reading"><h3>得点率の差</h3><ul>${lines.join('')}</ul></div>` : '';
+}
+
+function trendRows(entries, index) {
+  const [one,two] = trends[index];
+  const recent = entries.filter(e => e.stats?.rates.points.total).slice(0,12).reverse();
+  if (!recent.length) return '<p class="note">グラフに表示できるポイント記録がありません。</p>';
+  return `<ol class="player-trend-list">${recent.map(e => {
+    const { m, p, stats } = e;
+    const opponent = p.side === 'a' ? 'b' : 'a';
+    const name = m.players?.[opponent] || m.teams?.[opponent] || '対戦相手未登録';
+    return `<li class="player-trend-row">
+      <a class="player-match-link" href="${escape(link(m.id))}"><small>${date(m.startedAt)}　${escape(m.code)}　${result(e)}</small><strong>${escape(name)}</strong></a>
+      <div>${bar(one,stats.rates[one])}${bar(two,stats.rates[two],'player-cool')}</div>
+    </li>`;
+  }).join('')}</ol>`;
+}
+
+function historyRows(entries) {
+  return entries.map(e => {
+    const { m,p,stats,failed } = e;
+    const opponent = p.side === 'a' ? 'b' : 'a';
+    const name = [m.players?.[opponent], m.teams?.[opponent]].filter(Boolean).join(' / ');
+    return `<a class="mitem player-history" href="${escape(link(m.id))}"><div>
+      <small>${date(m.startedAt)}　${escape(m.code)}　${result(e)}</small>
+      <b>${escape(name || '対戦相手未登録')}</b>
+      <small>${escape(m.score || '')}　${failed ? 'ポイント読み込み失敗' : stats?.rates.points.total ? stats.rates.points.total + 'ポイント集計' : '集計できるポイントなし'}</small>
+      </div><span>試合詳細 →</span></a>`;
+  }).join('') || '<p class="note">対象の試合がありません。</p>';
+}
+
+export async function renderPlayerProfile(container, profileEntries, fetchPoints) {
+  const entries = [...profileEntries].sort((a,b) => (b.m.startedAt || 0) - (a.m.startedAt || 0));
+  const { m,p } = entries[0];
+  const team = m.teams?.[p.side] || p.side.toUpperCase();
+  const kinds = new Set(entries.map(e => e.p.doubles));
+  container.innerHTML = `<section class="card player-hero">
+    <div><a class="player-back" href="?view=players">← 選手一覧</a><small>${escape(team)}</small><h2>${escape(p.name)}</h2></div>
+    ${kinds.size > 1 ? '<label>種目<select id="player-kind"><option value="all">全種目</option><option value="single">シングルス</option><option value="double">ダブルス</option></select></label>' : ''}
+    <div class="player-record" id="player-record"></div>
+  </section>
+  <div class="detail" id="player-analysis"><p class="note" role="status">ポイント記録を集計しています…</p></div>
+  <section class="card"><h2>出場試合</h2><div class="mlist" id="player-history"></div></section>`;
+
+  const find = id => container.querySelector('#' + id);
+  const kind = find('player-kind');
+  let loaded = false;
+  let trend = 0;
+
+  function render() {
+    const selected = kind?.value || 'all';
+    const shown = selected === 'all' ? entries : entries.filter(e => e.p.doubles === (selected === 'double'));
+    const { rates,wins,losses,pending,covered,noAssignment,aces,unforced } = summarizePlayer(shown);
+    const showDoubles = shown.some(e => e.p.doubles);
+    const errors = shown.filter(e => e.failed).length;
+    const marks = [[wins,'勝利'],[losses,'敗戦'],[pending,'勝敗未確定']];
+    find('player-record').innerHTML = marks.map(([n,label]) => `<div><strong>${n}</strong><span>${label}</span></div>`).join('');
+    find('player-history').innerHTML = historyRows(shown);
+    if (!loaded) return;
+    const notes = [];
+    if (showDoubles) notes.push('ダブルスでは本人がサーブまたはリターンを担当したポイントを集計します。');
+    if (noAssignment) notes.push(`ダブルス ${noAssignment}試合に本人の担当記録がありません。`);
+    if (errors) notes.push(`${errors}試合のポイントを読み込めませんでした。ページを再読み込みすると再試行できます。`);
+    find('player-analysis').innerHTML = `<section class="card player-section">
+      <h2>ポイントの集計</h2>
+      <p class="note">${covered} / ${shown.length} 試合 · ${rates.points.total}ポイント。各率は全対象ポイントの合計から計算しています。${notes.join('')}</p>
+      ${rates.points.total ? `<div class="player-highlights">${['points','serve','return'].map(key => bar(key,rates[key],key === 'return' ? 'player-cool' : '')).join('')}</div>` : '<p>個人スタッツを計算できる記録がありません。</p>'}
+    </section>${rates.points.total ? `<section class="card player-section">
+      <div class="player-chart-head"><div><h2>試合ごとの推移</h2><p class="note">直近${Math.min(covered,12)}試合を古い順に表示</p></div>
+      <label>表示する項目<select id="player-trend-select">${trends.map(([, ,title],i) => `<option value="${i}"${trend === i ? ' selected' : ''}>${title}</option>`).join('')}</select></label></div>
+      <div id="player-trend">${trendRows(shown,trend)}</div>
+    </section>
+    <section class="card player-section"><h2>得点とミスの内訳</h2><p class="note">各バーの下に「該当ポイント数 / 対象ポイント数」を表示します。</p>
+      <div class="player-breakdown">${groups.map(group => `<div><h3>${group.title}</h3>${group.keys.map(key => bar(key,rates[key],key.startsWith('return') ? 'player-cool' : '')).join('')}</div>`).join('')}</div>
+      ${comparison(rates)}
+      ${aces || unforced ? `<p class="note">記録されたエース ${aces}本${unforced ? ' · アンフォースドエラー（シングルス） ' + unforced + '本' : ''}</p>` : ''}
+    </section>` : ''}`;
+
+    const selector = find('player-trend-select');
+    if (selector) selector.onchange = () => {
+      trend = Number(selector.value);
+      find('player-trend').innerHTML = trendRows(shown,trend);
+    };
+  }
+
+  if (kind) kind.onchange = render;
+  render();
+  for (let i = 0; i < entries.length; i += 6) {
+    await Promise.all(entries.slice(i,i+6).map(async e => {
+      try {
+        e.stats = playerMatchStats(await fetchPoints(e.m.id), e.m, e.p);
+      } catch {
+        e.failed = true;
+      }
+    }));
+  }
+  loaded = true;
+  render();
+}
+

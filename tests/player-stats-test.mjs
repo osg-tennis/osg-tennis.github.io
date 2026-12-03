@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { playerMatchStats, ratePercent, summarizePlayer } from '../js/player-stats.js';
+
+const player = { side:'a', index:0, doubles:false };
+const m = { rules:{ noAd:true }, winner:'a' };
+const point = { s:'a', w:'a', sv:1, set:0, ga:0, gb:0, pa:3, pb:3 };
+
+const one = playerMatchStats([point], m, player);
+const many = playerMatchStats(Array(9).fill({ ...point,w:'b',sv:2,df:true }), m, player);
+const { rates,wins,losses,pending } = summarizePlayer([
+  { m,p:player,stats:one },
+  { m:{ ...m,winner:'b' },p:player,stats:many },
+  { m:{},p:player },
+]);
+assert.equal(ratePercent(rates.serve),10);
+assert.deepEqual(rates.breakSave,{ won:1,total:10 });
+assert.deepEqual(rates.doubleFault,{ won:9,total:10 });
+assert.deepEqual([wins,losses,pending],[1,1,1]);
+
+const dbl = playerMatchStats([
+  { ...point,sp:1 },
+  { ...point,s:'b',w:'a',rp:0,tb:true },
+  { ...point,s:'b',w:'b' },
+], m, { ...player,doubles:true });
+assert.deepEqual(dbl.rates.points,{ won:1,total:1 });
+assert.deepEqual(dbl.rates.tiebreak,{ won:1,total:1 });
+assert.deepEqual(dbl.rates.breakConvert,{ won:0,total:0 });
+assert.equal(ratePercent(dbl.rates.serve),null);
+console.log('選手別集計のポイント数、勝敗、勝負所、ダブルス担当を確認');

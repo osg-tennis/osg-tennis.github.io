@@ -130,3 +130,50 @@ body.share .layout{grid-template-columns:minmax(0,1fr)}
 
 #detail .card > h2{font-size:1.35rem;letter-spacing:.02em;color:var(--u-ink);margin:0}
 #detail .card > p,#detail .card > h3{margin:0}
+
+/* 選手別分析 */
+.player-hero,.player-section{min-width:0}
+.player-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,220px);align-items:end}
+.player-hero h2{margin:0;color:var(--u-ink);font-size:clamp(30px,4vw,50px);line-height:1.1;letter-spacing:.01em}
+.player-hero small{display:block;margin:12px 0 3px;color:var(--u-mute)}
+.player-back,.player-match-link{text-decoration:none;color:var(--u-ink)}
+.player-back{font-size:.85rem}
+.player-back:hover,.player-match-link:hover{text-decoration:underline}
+.player-record{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.player-record > div,.player-highlights > div,.player-breakdown > div{padding:14px;background:var(--u-card-2);border-radius:var(--u-r);min-width:0}
+.player-record strong{display:block;font-size:clamp(24px,4vw,38px);line-height:1.1;font-variant-numeric:tabular-nums}
+.player-record > div:first-child strong{color:var(--u-accent)}
+.player-record span{font-size:12px;color:var(--u-mute)}
+.player-highlights,.player-breakdown{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.player-bar{display:grid;gap:4px;grid-template-columns:minmax(0,1fr) auto;align-items:center;--bar:var(--u-accent);margin-top:12px}
+.player-highlights .player-bar{margin:0}
+.player-bar-label{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:13px}
+.player-bar-label strong{font-size:1.05rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.player-cool{--bar:#8bd8ff}
+.player-bar progress,.player-empty-bar{width:100%;height:8px;border:none;border-radius:5px;background:#34343a;overflow:hidden;appearance:none;accent-color:var(--bar)}
+.player-bar progress::-webkit-progress-bar{background:#34343a}
+.player-bar progress::-webkit-progress-value{background:var(--bar)}
+.player-bar progress::-moz-progress-bar{background:var(--bar)}
+.player-bar small{color:var(--u-mute);white-space:nowrap}
+.player-chart-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:start}
+.player-chart-head h2,.player-breakdown h3,.player-reading h3{margin:0;color:var(--u-ink);font-size:1.12rem;letter-spacing:.01em}
+.player-chart-head label{min-width:min(210px,100%)}
+.player-trend-list{list-style:none;margin:0;padding:0}
+.player-trend-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:18px;padding:12px;border-top:1px solid var(--u-line);align-items:center}
+.player-trend-row:nth-child(even){background:var(--u-card-2)}
+.player-trend-row .player-bar:first-child{margin-top:0}
+.player-match-link{overflow-wrap:anywhere}
+.player-match-link strong{display:block}
+.player-match-link small{color:var(--u-mute)}
+.player-history{flex-direction:row;justify-content:space-between;align-items:center}
+.player-history > div{display:grid;min-width:0;white-space:normal}
+.player-history > span{flex-shrink:0;font-size:12px;color:var(--u-mute)}
+.player-reading{border-inline-start:3px solid var(--u-accent);padding-inline-start:12px}
+.player-reading ul{margin:6px 0 0;padding-inline-start:1.2em;color:var(--u-ink)}
+@media (max-width:720px){
+  .player-highlights,.player-breakdown{grid-template-columns:1fr}
+}
+@media (max-width:480px){
+  .player-hero{grid-template-columns:minmax(0,1fr)}
+  .player-trend-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px 8px}
+}
