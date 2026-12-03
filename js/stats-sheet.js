@@ -5,7 +5,7 @@
 
    画面表示と画像保存は同じ buildSheet() の結果を使うので、内容がずれない。 */
 
-import { analyse, momentum, toCsv, dblLabel, fixDoubles, setCount, pointsOfSet, setLabel } from './stats.js';
+import { analyse, momentum, toCsv, dblLabel, fixDoubles, setCount, pointsOfSet, setLabel, panelRows } from './stats.js';
 
 /* 画像を作るときに書体が揃っているよう、先に読み込んでおく */
 if (document.fonts && document.fonts.ready) document.fonts.ready.catch(() => {});
@@ -203,6 +203,7 @@ export function renderSheet(root, allPoints, meta, opts = {}) {
         </div>
         <div class="row acts">
           <button type="button" id="png" class="primary">画像を保存</button>
+          <button type="button" id="story" class="ghost">ストーリー用</button>
           ${share}
           <button type="button" id="csv" class="ghost">CSV</button>
           ${opts.onPick ? '<button type="button" id="pick2" class="ghost">試合を変える</button>' : ''}
@@ -240,6 +241,7 @@ export function renderSheet(root, allPoints, meta, opts = {}) {
     download(new Blob(['﻿' + toCsv(points, meta)], { type: 'text/csv;charset=utf-8' }), `${meta.id || 'match'}.csv`);
   };
   q('#png').onclick = () => savePng(root, secs, r, meta, na, nb, points);
+  q('#story').onclick = () => saveStory(root, r, meta, na, nb, points, set);
   if (opts.onPick) q('#pick2').onclick = opts.onPick;
   if (opts.shareUrl) {
     q('#share').onclick = async () => {
@@ -548,4 +550,163 @@ function showImage(blob, name) {
     if (e.target === box || e.target.closest('[data-close]')) close();
   });
   document.body.appendChild(box);
+}
+
+/* ---------- インスタのストーリー用の画像 ----------
+   1080×1920（9:16）。上下およそ250pxはインスタ側のボタンが重なるので、
+   中身はその内側に収める。
+   いま見ているセットの数字をそのまま使う（全体なら全体）。 */
+async function saveStory(root, r, meta, na, nb, points, set) {
+  const btn = root.querySelector('#story');
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = '作成中…';
+  try {
+    const W = 1080, H = 1920;
+    const SAFE_TOP = 250, SAFE_BOTTOM = 1670;
+    const BG = '#0a0a0b', INK = '#f5f5f7', MUTE = '#8e8e93';
+    const LINE = 'rgba(255,255,255,.14)', ACCENT = '#d8f24a';
+    const jp = (w, px) => `${w} ${px}px "Noto Sans JP", system-ui, sans-serif`;
+    const nm = (w, px) => `${w} ${px}px "Barlow Condensed", "Noto Sans JP", sans-serif`;
+
+    const dpr = 2;
+    const cv = document.createElement('canvas');
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+    const g = cv.getContext('2d');
+    g.scale(dpr, dpr);
+    g.textBaseline = 'middle';
+
+    /* 背景。上から下へ少しだけ明るさを変える */
+    const bg = g.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#1b1b21');
+    bg.addColorStop(0.45, '#101014');
+    bg.addColorStop(1, BG);
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
+
+    /* 長い名前は入るまで小さくする */
+    const fit = (text, max, weight, px, font) => {
+      let size = px;
+      for (;;) {
+        g.font = font === 'nm' ? nm(weight, size) : jp(weight, size);
+        if (g.measureText(text).width <= max || size <= 18) return size;
+        size -= 2;
+      }
+    };
+    const center = (text, y, color, weight, px, font) => {
+      const size = fit(text, W - 120, weight, px, font);
+      g.font = font === 'nm' ? nm(weight, size) : jp(weight, size);
+      g.fillStyle = color;
+      g.textAlign = 'center';
+      g.fillText(text, W / 2, y);
+      return size;
+    };
+
+    let y = SAFE_TOP;
+
+    /* 見出し：大会名（コート表示名）と日付 */
+    const place = meta.courtName || (meta.court ? 'COURT ' + meta.court : '');
+    if (place) { center(place, y, ACCENT, 800, 34); y += 50; }
+    const d = meta.startedAt ? new Date(meta.startedAt) : null;
+    if (d) {
+      center(`${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`, y, MUTE, 500, 28, 'nm');
+      y += 64;
+    }
+
+    /* 種目 */
+    const code = [meta.code, meta.lbl].filter(Boolean).join('  ');
+    if (code) { center(code, y, INK, 700, 30); y += 80; }
+
+    /* 対戦。勝った側を黄緑にする */
+    const winA = meta.winner === 'a', winB = meta.winner === 'b';
+    const colW = (W - 140) / 2;
+    const drawSide = (name, team, x, win) => {
+      let size = fit(name, colW, 900, 52);
+      g.font = jp(900, size);
+      g.fillStyle = win ? ACCENT : INK;
+      g.textAlign = 'center';
+      g.fillText(name, x, y);
+      size = fit(team, colW, 600, 28);
+      g.font = jp(600, size);
+      g.fillStyle = MUTE;
+      g.fillText(team, x, y + 48);
+    };
+    const pa = (meta.players && meta.players.a) || na;
+    const pb = (meta.players && meta.players.b) || nb;
+    drawSide(pa, (meta.teams && meta.teams.a) || '', 70 + colW / 2, winA);
+    drawSide(pb, (meta.teams && meta.teams.b) || '', W - 70 - colW / 2, winB);
+
+    /* まん中の vs */
+    g.font = nm(700, 30);
+    g.fillStyle = MUTE;
+    g.textAlign = 'center';
+    g.fillText('vs', W / 2, y);
+    y += 130;
+
+    /* スコア */
+    center(meta.score || '記録中', y, INK, 800, 92, 'nm');
+    y += 70;
+    if (meta.winner) {
+      const w = meta.winner === 'a' ? (meta.teams && meta.teams.a) : (meta.teams && meta.teams.b);
+      center(`${w} の勝利`, y, ACCENT, 700, 30);
+    }
+    y += 70;
+
+    /* 区切り */
+    g.strokeStyle = LINE;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(70, y);
+    g.lineTo(W - 70, y);
+    g.stroke();
+    y += 54;
+
+    /* スタッツ。いま見ているセットの数字をそのまま使う */
+    const rows = panelRows(points, { teams: meta.teams, rules: meta.rules, dbl: meta.dbl });
+    center(set >= 0 ? `SET ${set + 1} STATS` : 'MATCH STATS', y, ACCENT, 800, 32, 'nm');
+    y += 56;
+
+    /* 残りの高さいっぱいに割り付ける。項目が少ない試合でも間延びしない */
+    const room = SAFE_BOTTOM - 70 - y;
+    const ROW = Math.max(46, Math.min(88, Math.floor(room / Math.max(rows.length, 1))));
+    y += ROW / 2;
+    rows.forEach(([lab, va, vb], i) => {
+      g.textAlign = 'left';
+      g.font = nm(700, Math.round(ROW * 0.6));
+      g.fillStyle = INK;
+      g.fillText(va, 70, y);
+      g.textAlign = 'right';
+      g.fillText(vb, W - 70, y);
+      g.textAlign = 'center';
+      g.font = jp(600, Math.round(ROW * 0.33));
+      g.fillStyle = MUTE;
+      g.fillText(lab, W / 2, y);
+      if (i < rows.length - 1) {
+        g.strokeStyle = 'rgba(255,255,255,.08)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(70, y + ROW / 2);
+        g.lineTo(W - 70, y + ROW / 2);
+        g.stroke();
+      }
+      y += ROW;
+    });
+
+    /* 下の署名。スタッツのすぐ下に置く */
+    g.textAlign = 'center';
+    g.font = jp(600, 24);
+    g.fillStyle = 'rgba(255,255,255,.35)';
+    g.fillText('テニス日本リーグ', W / 2, Math.min(y + 18, SAFE_BOTTOM - 10));
+
+    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+    const base = [meta.code, pa, pb].filter(Boolean).join('_').replace(/[\/:*?"<>|\s]+/g, '');
+    await deliverImage(blob, `story_${base || 'match'}.png`);
+  } catch (err) {
+    console.error('[stats-sheet] ストーリー用の画像を作れませんでした', err);
+    alert('画像を作れませんでした：' + ((err && err.message) || err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
 }
