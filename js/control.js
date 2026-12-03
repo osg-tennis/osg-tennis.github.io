@@ -84,6 +84,7 @@ let standbyTimer = null;
 let statsTimer = null;
 let guideTimer = null;
 let liveTimer = null;
+let endTimer = null;
 const dblFields = [['dA1', 'a1'], ['dA2', 'a2'], ['dB1', 'b1'], ['dB2', 'b2']];
 /* 読み込みが終わるまでは書き込まない */
 function tooEarly() {
@@ -126,8 +127,8 @@ function render() {
   if (panel.on) {
     panel.rows = panelRows(panelPoints, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl, set: st.statsPanel.set });
   }
-  renderCanvas(stages.draft, st.draft, st.sc, st.rules, st.standby, panel, st.guide);
-  renderCanvas(stages.live, st.pub, st.sc, st.rules, st.standby, panel, st.guide);
+  renderCanvas(stages.draft, st.draft, st.sc, st.rules, st.standby, panel, st.guide, st.ending);
+  renderCanvas(stages.live, st.pub, st.sc, st.rules, st.standby, panel, st.guide, st.ending);
   followMatchPoints();
   const sc = st.sc, t = st.pub.teams, m = st.pub.m;
   $('ptAn').textContent = t.a; $('ptBn').textContent = t.b;
@@ -153,6 +154,9 @@ function render() {
   $('tbLbl').textContent = `${st.rules.games}-${st.rules.games}でタイブレーク`;
   $('dblBox').hidden = !st.dbl.on;
   renderNowBar(sc);
+  $('endBtn').textContent = st.ending.on ? '終了画面を消す' : '終了画面を出す';
+  $('endBtn').classList.toggle('on', st.ending.on);
+  $('endHint').hidden = !(st.ending.on && st.ending.res && !String(st.pub.results || '').trim());
   $('standbyBtn').textContent = st.standby.on ? '待機画面を消す' : '待機画面を出す';
   $('standbyBtn').classList.toggle('on', st.standby.on);
   $('guideBtn').textContent = st.guide.on ? '案内を消す' : '案内を出す';
@@ -212,6 +216,7 @@ if (isConfigured) {
     if (loaded && statsTimer) next.statsPanel = st.statsPanel;
     if (loaded && guideTimer) next.guide = st.guide;
     if (loaded && liveTimer) next.live = st.live;
+    if (loaded && endTimer) next.ending = st.ending;
     st = next;
     setLoaded(true);
     fillForm();
@@ -505,10 +510,44 @@ $('liveYt').addEventListener('input', e => {
   liveTimer = setTimeout(() => { liveTimer = null; wLive(); }, 400);
 });
 
+/* 終了画面。待機画面と同じく、押した瞬間に配信へ出る。
+   待機画面と同時には出さない（出すと紛らわしいので、片方を消す） */
+const wEnding = () => (tooEarly() ? null : send(writeSub(court, 'ending', st.ending)));
+const saveEndSoon = () => {
+  clearTimeout(endTimer);
+  endTimer = setTimeout(() => { endTimer = null; wEnding(); }, 400);
+};
+$('endBtn').onclick = () => {
+  if (tooEarly()) return;
+  st.ending.on = !st.ending.on;
+  if (st.ending.on && st.standby.on) { st.standby.on = false; send(writeSub(court, 'standby', st.standby)); }
+  render();
+  wEnding();
+};
+$('endTitle').addEventListener('input', e => {
+  if (tooEarly()) return;
+  st.ending.title = e.target.value;
+  render();
+  saveEndSoon();
+});
+$('endText').addEventListener('input', e => {
+  if (tooEarly()) return;
+  st.ending.text = e.target.value;
+  render();
+  saveEndSoon();
+});
+$('endRes').addEventListener('change', e => {
+  if (tooEarly()) return;
+  st.ending.res = e.target.checked;
+  render();
+  wEnding();
+});
+
 /* 待機画面。スコア操作と同じく、押した瞬間に配信へ出す */
 const wStandby = () => (tooEarly() ? null : send(writeSub(court, 'standby', st.standby)));
 $('standbyBtn').onclick = () => {
   if (tooEarly()) return;
+  if (!st.standby.on && st.ending.on) { st.ending.on = false; send(writeSub(court, 'ending', st.ending)); }
   st.standby.on = !st.standby.on;
   if (st.standby.on && !st.standby.text.trim()) st.standby.text = 'まもなく試合開始です';
   render();
@@ -589,6 +628,9 @@ function fillForm() {
   binds.forEach(([id, , get]) => { if (document.activeElement !== $(id)) $(id).value = get(); });
   if (document.activeElement !== $('courtName')) $('courtName').value = st.name;
   if (document.activeElement !== $('standbyText')) $('standbyText').value = st.standby.text;
+  if (document.activeElement !== $('endTitle')) $('endTitle').value = st.ending.title;
+  if (document.activeElement !== $('endText')) $('endText').value = st.ending.text;
+  $('endRes').checked = st.ending.res;
   if (document.activeElement !== $('statsOpa')) $('statsOpa').value = st.statsPanel.opa;
   if (document.activeElement !== $('guideText')) $('guideText').value = st.guide.text;
   if (document.activeElement !== $('guideUrl')) $('guideUrl').value = st.guide.url;

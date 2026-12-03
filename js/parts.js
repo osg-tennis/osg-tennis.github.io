@@ -97,6 +97,14 @@ export function defaultState(court = 'A') {
     /* 待機画面。カメラの準備中などにスコアの代わりに出す。
        スコア操作と同じく、押した瞬間に配信へ出る（下書きを通さない） */
     standby: { on: false, text: 'まもなく試合開始です' },
+    /* 終了画面。待機画面と同じく全面に出す。
+       団体戦の結果もいっしょに出せる（res を入にする） */
+    ending: {
+      on: false,
+      title: '試合終了しました',
+      text: '応援ありがとうございました',
+      res: true,
+    },
     /* 配信画面に出すスタッツ。opa は背景の濃さ（%）で、下げると映像が透ける */
     /* set … -1 で試合全体、0 以上でそのセットだけ（0 が第1セット） */
     statsPanel: { on: false, opa: 70, set: -1 },
@@ -150,6 +158,7 @@ export function normalize(raw, court = 'A') {
     matchId: raw && typeof raw.matchId === 'string' ? raw.matchId : '',
     dbl: fill(raw && raw.dbl, def.dbl),
     standby: fill(raw && raw.standby, def.standby),
+    ending: fill(raw && raw.ending, def.ending),
     statsPanel: fill(raw && raw.statsPanel, def.statsPanel),
     guide: fill(raw && raw.guide, def.guide),
     live: fill(raw && raw.live, def.live),
@@ -173,6 +182,10 @@ export function normalize(raw, court = 'A') {
   st.guide.url = String(st.guide.url || '').trim();
   st.standby.on = !!st.standby.on;
   st.standby.text = String(st.standby.text || '');
+  st.ending.on = !!st.ending.on;
+  st.ending.res = !!st.ending.res;
+  st.ending.title = String(st.ending.title || '');
+  st.ending.text = String(st.ending.text || '');
   st.dbl.on = !!st.dbl.on;
   for (const t of ['a', 'b']) {
     st.dbl.srvFirst[t] = Number(st.dbl.srvFirst[t]) === 1 ? 1 : 0;
@@ -353,6 +366,16 @@ export function mountCanvas(stage, opt = {}) {
   sb.appendChild(document.createElement('div')).className = 'sb';
   sb.appendChild(document.createElement('div')).className = 'sb-bar';
   cv.appendChild(sb);
+
+  /* 終了画面。待機画面と同じく全面に出す */
+  const en = document.createElement('div');
+  en.className = 'ending';
+  en.hidden = true;
+  en.appendChild(document.createElement('div')).className = 'en-t';
+  en.appendChild(document.createElement('div')).className = 'en-bar';
+  en.appendChild(document.createElement('div')).className = 'en-s';
+  en.appendChild(document.createElement('div')).className = 'en-r';
+  cv.appendChild(en);
 
   stage.appendChild(cv);
   stage.S = 1;
@@ -574,16 +597,39 @@ export function place(w, L) {
 
 /* d … 表示内容（draft か pub）、sc … スコア、rules … 試合形式（セット枠の数に使う）
    standby … 待機画面。on のときはスコアなどを隠して一言だけ出す */
-export function renderCanvas(stage, d, sc, rules, standby, panel, guide) {
+export function renderCanvas(stage, d, sc, rules, standby, panel, guide, ending) {
   const q = s => stage.querySelector(s);
 
+  /* 終了画面が先。待機画面と重なったときは終了画面を優先する */
+  const en = q('.ending');
+  const enOn = !!(ending && ending.on
+    && (String(ending.title || '').trim() || String(ending.text || '').trim()));
+  if (en) {
+    en.hidden = !enOn;
+    if (enOn) {
+      q('.ending .en-t').textContent = ending.title || '';
+      q('.ending .en-s').textContent = ending.text || '';
+      const box = q('.ending .en-r');
+      box.textContent = '';
+      box.hidden = !ending.res;
+      if (ending.res) {
+        String(d.results || '').split(/\r?\n/).filter(l => l.trim()).forEach(l => {
+          const x = document.createElement('div');
+          x.textContent = l;
+          box.appendChild(x);
+        });
+        box.hidden = !box.children.length;
+      }
+    }
+  }
+
   const sb = q('.standby');
-  const sbOn = !!(standby && standby.on && String(standby.text || '').trim());
+  const sbOn = !enOn && !!(standby && standby.on && String(standby.text || '').trim());
   if (sb) {
     sb.hidden = !sbOn;
     q('.standby .sb').textContent = (standby && standby.text) || '';
   }
-  if (sbOn) {
+  if (enOn || sbOn) {
     stage.querySelectorAll('.w').forEach(w => (w.hidden = true));
     return;
   }

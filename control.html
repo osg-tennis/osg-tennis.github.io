@@ -100,6 +100,16 @@
       </section>
 
       <section class="card">
+        <h2>Ending<span>終了画面</span><span class="chip now">押すと即時に配信へ</span></h2>
+        <button id="endBtn" class="primary">終了画面を出す</button>
+        <label>大きく出す文字<input type="text" id="endTitle" placeholder="試合終了しました"></label>
+        <label>その下に出す文字<input type="text" id="endText" placeholder="応援ありがとうございました"></label>
+        <label class="chk"><input type="checkbox" id="endRes">団体戦の結果も出す<small>「試合設定」タブの結果欄の内容</small></label>
+        <p class="note">試合が終わったあとの締めに使います。待機画面と同じく全面に出て、スコア速報などは隠れます。もう一度押すと元に戻ります。</p>
+        <p class="note warn" id="endHint" hidden>「団体戦の結果」がまだ空です。「試合設定」タブで入れるか、「この試合の結果を…追加」を押してください。</p>
+      </section>
+
+      <section class="card">
         <h2>Stats<span>スタッツ表示</span><span class="chip now">押すと即時に配信へ</span></h2>
         <button id="statsBtn" class="primary">スタッツを出す</button>
         <label>背景の濃さ %（下げると映像が透ける）<input type="number" id="statsOpa" step="5" min="0" max="100" inputmode="numeric"></label>

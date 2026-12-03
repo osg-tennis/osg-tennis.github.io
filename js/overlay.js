@@ -36,7 +36,7 @@ function draw() {
   if (panel.on) {
     panel.rows = panelRows(points, { teams: st.pub.teams, rules: st.rules, dbl: st.dbl, set: st.statsPanel.set });
   }
-  renderCanvas(stage, st.pub, st.sc, st.rules, st.standby, panel, st.guide);
+  renderCanvas(stage, st.pub, st.sc, st.rules, st.standby, panel, st.guide, st.ending);
   followMatch(st.matchId, st.statsPanel.on);
 }
 
@@ -58,7 +58,7 @@ function onChange(key, val) {
   raw[key] = val;
   draw();
   try {
-    localStorage.setItem(CACHE, JSON.stringify({ pub: raw.pub, sc: raw.sc, rules: raw.rules, dbl: raw.dbl, standby: raw.standby, statsPanel: raw.statsPanel, guide: raw.guide, matchId: raw.matchId }));
+    localStorage.setItem(CACHE, JSON.stringify({ pub: raw.pub, sc: raw.sc, rules: raw.rules, dbl: raw.dbl, standby: raw.standby, ending: raw.ending, statsPanel: raw.statsPanel, guide: raw.guide, matchId: raw.matchId }));
   } catch (e) {
     /* 控えに失敗しても表示には影響しない */
   }
@@ -70,6 +70,7 @@ if (isConfigured) {
   watchSub(court, 'rules', v => onChange('rules', v));
   watchSub(court, 'dbl', v => onChange('dbl', v)); // ダブルスの集計を操作画面と揃えるために要る
   watchSub(court, 'standby', v => onChange('standby', v));
+  watchSub(court, 'ending', v => onChange('ending', v));
   watchSub(court, 'statsPanel', v => onChange('statsPanel', v));
   watchSub(court, 'guide', v => onChange('guide', v));
   watchSub(court, 'matchId', v => onChange('matchId', v));
