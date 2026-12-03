@@ -102,7 +102,7 @@ export function defaultState(court = 'A') {
     statsPanel: { on: false, opa: 70, set: -1 },
     /* ほかのコートの配信へ誘導する案内。待機画面やスタッツと同じく即時反映。
        url を入れると QR コードも出せる（QR は読み込めなければ文字だけになる） */
-    guide: { on: false, text: 'ほかのコートでも LIVE 配信中', url: '', qr: true },
+    guide: { on: false, text: 'ほかのコートでも LIVE 配信中', url: '', qr: true, showUrl: false },
     /* このコートの配信そのものの情報。配信画面には出さず、
        「配信中のコート一覧」（live.html）とほかのコートの案内が使う */
     live: { on: false, yt: '' },
@@ -168,6 +168,7 @@ export function normalize(raw, court = 'A') {
   st.live.yt = String(st.live.yt || '').trim();
   st.guide.on = !!st.guide.on;
   st.guide.qr = !!st.guide.qr;
+  st.guide.showUrl = !!st.guide.showUrl;
   st.guide.text = String(st.guide.text || '');
   st.guide.url = String(st.guide.url || '').trim();
   st.standby.on = !!st.standby.on;
@@ -451,16 +452,19 @@ function loadQr() {
   return qrLib;
 }
 
+/* 作れたら true、だめなら false を返す */
 async function drawQr(el, url) {
   const make = await loadQr();
-  if (!make || !el.isConnected) return;
+  if (!make || !el.isConnected) return false;
   try {
     const qr = make(0, 'M'); // 0 … 中身の長さに合わせて自動で大きさを決める
     qr.addData(url);
     qr.make();
     el.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+    return true;
   } catch (err) {
     console.warn('[parts] QR を作れませんでした', err);
+    return false;
   }
 }
 
@@ -472,7 +476,7 @@ export function prettyUrl(url) {
 function renderGuide(el, g) {
   if (!el) return;
   /* 同じ内容なら作り直さない。毎回作ると QR が点滅する */
-  const key = JSON.stringify([g.text, g.url, g.qr]);
+  const key = JSON.stringify([g.text, g.url, g.qr, g.showUrl]);
   if (el.dataset.key === key) return;
   el.dataset.key = key;
   el.textContent = '';
@@ -480,11 +484,11 @@ function renderGuide(el, g) {
   const inner = document.createElement('div');
   inner.className = 'g-in';
 
+  let qrBox = null;
   if (g.qr && g.url) {
-    const q = document.createElement('div');
-    q.className = 'g-qr';
-    inner.appendChild(q);
-    drawQr(q, g.url);
+    qrBox = document.createElement('div');
+    qrBox.className = 'g-qr';
+    inner.appendChild(qrBox);
   }
 
   const tx = document.createElement('div');
@@ -495,14 +499,24 @@ function renderGuide(el, g) {
     h.textContent = g.text;
     tx.appendChild(h);
   }
+  /* URL の文字は、出す設定のときだけ。
+     ただし QR を出すつもりで作れなかったときは、行き先が分からなくなるので出す。 */
+  let urlEl = null;
   if (g.url) {
-    const u = document.createElement('div');
-    u.className = 'g-u';
-    u.textContent = prettyUrl(g.url);
-    tx.appendChild(u);
+    urlEl = document.createElement('div');
+    urlEl.className = 'g-u';
+    urlEl.textContent = prettyUrl(g.url);
+    urlEl.hidden = !g.showUrl;
+    tx.appendChild(urlEl);
   }
   inner.appendChild(tx);
   el.appendChild(inner);
+
+  if (qrBox) {
+    drawQr(qrBox, g.url).then(made => {
+      if (!made && urlEl && !g.showUrl) urlEl.hidden = false; // QR が出せなかったときの逃げ道
+    });
+  }
 }
 
 /* 配信画面に出すスタッツ。panel = { on, opa, rows:[[項目, A, B], ...] } */

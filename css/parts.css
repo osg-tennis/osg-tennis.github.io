@@ -137,3 +137,4 @@
   font-family:var(--f-num);font-size:26px;font-weight:700;letter-spacing:.02em;
   color:var(--lime);white-space:nowrap;
 }
+.guide .g-u[hidden]{display:none}

@@ -475,6 +475,12 @@ $('guideQr').addEventListener('change', e => {
   render();
   wGuide();
 });
+$('guideShowUrl').addEventListener('change', e => {
+  if (tooEarly()) return;
+  st.guide.showUrl = e.target.checked;
+  render();
+  wGuide();
+});
 /* 行き先に「配信中のコート一覧」を入れる。どのコートでも同じURLなので、
    QR を貼り替えずに使い回せる */
 $('guideHere').onclick = () => {
@@ -587,6 +593,7 @@ function fillForm() {
   if (document.activeElement !== $('guideText')) $('guideText').value = st.guide.text;
   if (document.activeElement !== $('guideUrl')) $('guideUrl').value = st.guide.url;
   $('guideQr').checked = st.guide.qr;
+  $('guideShowUrl').checked = st.guide.showUrl;
   $('liveOn').checked = st.live.on;
   if (document.activeElement !== $('liveYt')) $('liveYt').value = st.live.yt;
   $('dblOn').checked = st.dbl.on;
