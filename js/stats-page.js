@@ -2,6 +2,7 @@
 import { isConfigured, listMatches, readPoints, readMatchMeta } from './db.js';
 import { isFinishedMatch } from './stats.js';
 import { renderSheet } from './stats-sheet.js';
+import { findOsgPlayer } from './osg-players.js';
 import { renderPlayerProfile } from './player-profile.js';
 
 const $ = id => document.getElementById(id);
@@ -19,7 +20,8 @@ function normalizePlayerLink(key) {
   try {
     const pair = JSON.parse(key);
     if (Array.isArray(pair) && pair.length === 2 && pair.every(value => typeof value === 'string')) {
-      return playerKey(...pair);
+      const [club, recordedName] = pair;
+      return playerKey(club, findOsgPlayer(club, recordedName)?.name || recordedName);
     }
   } catch {}
   return key;
@@ -32,9 +34,12 @@ function participants(m) {
     const doubles = m.dbl?.on || /^D/i.test(m.code || '');
     const legacy = String(m.players?.[side] || '').split('・');
     const names = doubles ? [0,1].map(i => m.dbl?.names?.[side + (i+1)] || (legacy.length === 2 ? legacy[i] : '')) : [m.players?.[side]];
+    const club = team(m, side);
     names.forEach((raw, index) => {
-      const name = String(raw || '').trim();
-      if (name) people.push({ name, side, index, doubles, key: playerKey(team(m, side), name) });
+      const recordedName = String(raw || '').trim();
+      if (!recordedName) return;
+      const name = findOsgPlayer(club, recordedName)?.name || recordedName;
+      people.push({ name, side, index, doubles, key: playerKey(club, name) });
     });
   }
   return people;

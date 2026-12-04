@@ -58,7 +58,8 @@ function findMissing(src) {
   const out = [];
   for (const f of files) {
     const have = knownIn(src[f]);
-    const used = new Set(src[f].match(/[A-Za-z_$][\w$]*/g) || []);
+    /* オブジェクトのプロパティ名は import が要る識別子に含めない。 */
+    const used = new Set(src[f].match(/(?<![\w$.])[A-Za-z_$][\w$]*/g) || []);
     for (const other of files) {
       if (other === f) continue;
       for (const name of exported[other]) {

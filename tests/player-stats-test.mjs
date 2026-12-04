@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { findOsgPlayer } from '../js/osg-players.js';
 import { playerMatchStats, ratePercent, summarizePlayer } from '../js/player-stats.js';
 
 const player = { side:'a', index:0, doubles:false };
@@ -52,4 +53,9 @@ assert.equal(doublesErrors.unforced,1);
 assert.equal(doublesErrors.ueMatches,2);
 assert.equal(doublesErrors.ueAverage,0.5);
 assert.equal(summarizePlayer([{ m,p:player,stats:one }]).ueAverage,null);
+assert.equal(findOsgPlayer('ＯＳＧ', '渡辺').name,'渡邉 勇人');
+assert.equal(findOsgPlayer('osg', '渡辺勇人').portrait,'watanabe');
+assert.equal(findOsgPlayer('OSG', '安田　有賢'),findOsgPlayer('OSG', '安田'));
+assert.equal(findOsgPlayer('OSG', '安田 花子'),undefined);
+assert.equal(findOsgPlayer('別チーム', '安田'),undefined);
 console.log('選手別集計のポイント数、勝敗、勝負所、ダブルス担当、エラーの試合平均を確認');
