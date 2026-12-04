@@ -9,6 +9,26 @@ const sample = rate => rate?.total ? `${rate.won} / ${rate.total}` : '対象な�
 const result = ({ m, p }) => m.winner === p.side ? '勝利' : '敗戦';
 const link = id => '?' + new URLSearchParams({ match:id });
 
+/* 第41回テニス日本リーグのOSG公式プロフィール。試合記録の姓だけの表記にも対応する。 */
+const osgPortraits = new Map([
+  ['山口', 'yamaguchi'], ['山口雄矢', 'yamaguchi'],
+  ['江坂', 'esaka'], ['江坂啓', 'esaka'],
+  ['島', 'shima'], ['島康輔', 'shima'],
+  ['安田', 'yasuda'], ['安田有賢', 'yasuda'],
+  ['大矢', 'ooya'], ['大矢祥生', 'ooya'],
+  ['渡邉', 'watanabe'], ['渡邉勇人', 'watanabe'],
+  ['渡辺', 'watanabe'], ['渡辺勇人', 'watanabe'],
+  ['冷水', 'shimizu'], ['冷水悠人', 'shimizu'],
+  ['河村', 'kawamura'], ['河村陸斗', 'kawamura'],
+]);
+
+function avatar(team, name) {
+  const key = name.normalize('NFKC').replace(/\s+/g, '');
+  const portrait = team.normalize('NFKC').trim().toLowerCase() === 'osg' ? osgPortraits.get(key) : null;
+  return `<span class="player-avatar" aria-hidden="true">${portrait
+    ? `<img src="images/osg-players/${portrait}.jpg" width="64" height="64" alt="">` : ''}</span>`;
+}
+
 const trends = [
   ['serve','return','サービスとリターン'],
   ['serveFirst','serveSecond','1st・2ndサーブ'],
@@ -127,7 +147,10 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
   const requested = new URLSearchParams(location.search).get('kind');
   let selected = Object.hasOwn(kinds, requested) ? requested : p.doubles ? 'doubles' : 'singles';
   container.innerHTML = `<section class="card player-hero">
-    <div class="player-identity"><small>${escape(team)}</small><h2>${escape(p.name)}</h2></div>
+    <div class="player-identity">
+      ${avatar(team, p.name)}
+      <div><small>${escape(team)}</small><h2>${escape(p.name)}</h2></div>
+    </div>
     <div class="tabs player-kind-tabs" role="tablist" aria-label="試合種目">
       ${Object.entries(kinds).map(([key, label]) => `<button type="button" id="player-${key}" role="tab" data-kind="${key}" aria-controls="player-panel">${label}</button>`).join('')}
     </div>
@@ -137,6 +160,13 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
     <div class="detail" id="player-analysis"></div>
     <section class="card"><h2>出場試合</h2><div class="mlist" id="player-history"></div></section>
   </div>`;
+
+  const profilePhoto = container.querySelector('.player-avatar img');
+  if (profilePhoto) {
+    const showFallback = () => { profilePhoto.hidden = true; };
+    profilePhoto.addEventListener('error', showFallback, { once: true });
+    if (profilePhoto.complete && !profilePhoto.naturalWidth) showFallback();
+  }
 
   const find = id => container.querySelector('#' + id);
   const tabs = [...container.querySelectorAll('.player-kind-tabs [role="tab"]')];

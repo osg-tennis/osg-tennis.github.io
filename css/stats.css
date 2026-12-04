@@ -132,7 +132,15 @@ body.share .layout{grid-template-columns:minmax(0,1fr)}
 .player-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,220px);align-items:end}
 .player-hero h2{margin:0;color:var(--u-ink);font-size:clamp(30px,4vw,50px);line-height:1.1;letter-spacing:.01em}
 .player-hero small{display:block;margin:0 0 3px;color:var(--u-ink-2);font-weight:700;letter-spacing:.08em}
-.player-identity{border-inline-start:3px solid var(--u-accent);padding-inline-start:12px}
+.player-identity{display:flex;align-items:center;gap:12px;min-width:0;border-inline-start:3px solid var(--u-accent);padding-inline-start:12px}
+.player-identity h2{overflow-wrap:anywhere}
+.player-avatar{--avatar-size:clamp(56px,7vw,68px);position:relative;isolation:isolate;flex:0 0 var(--avatar-size);
+  width:var(--avatar-size);aspect-ratio:1;overflow:hidden;border:1px solid var(--u-line);border-radius:50%;background:var(--u-card-2)}
+.player-avatar::before,.player-avatar::after{content:"";position:absolute;left:50%;transform:translateX(-50%);background:var(--u-mute)}
+.player-avatar::before{top:20%;width:27%;aspect-ratio:1;border-radius:50%}
+.player-avatar::after{top:52%;width:55%;height:37%;border-radius:50% 50% 30% 30% / 65% 65% 35% 35%}
+.player-avatar img{position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 38%}
+.player-avatar img[hidden]{display:none}
 .player-match-link{text-decoration:none;color:var(--u-ink)}
 .player-match-link:hover{text-decoration:underline}
 .player-record{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
