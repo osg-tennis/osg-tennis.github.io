@@ -15,6 +15,7 @@ export const playerMetrics = {
   returnAd: 'アドサイドのリターン得点率',
   breakSave: 'ブレークポイントをしのいだ率',
   breakConvert: 'ブレークポイントを取った率',
+  deuce: 'デュース時の得点率',
   tiebreak: 'タイブレークでの得点率',
 };
 
@@ -49,8 +50,12 @@ export function playerMatchStats(points, match, player) {
       keep(courtSide(point) === 'deuce' ? 'returnDeuce' : 'returnAd', won);
     }
     if (!player.doubles && point.ue && !won) unforced++;
-    if (point.tb) keep('tiebreak', won);
-    else if (match.rules && winsGameIf(OTHER(point.s), point, match.rules)) {
+    if (point.tb) {
+      keep('tiebreak', won);
+      continue;
+    }
+    if (Number.isInteger(point.pa) && point.pa >= 3 && point.pa === point.pb) keep('deuce', won);
+    if (match.rules && winsGameIf(OTHER(point.s), point, match.rules)) {
       keep(serving ? 'breakSave' : 'breakConvert', won);
     }
   }

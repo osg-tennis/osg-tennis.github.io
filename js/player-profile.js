@@ -9,11 +9,6 @@ const sample = rate => rate?.total ? `${rate.won} / ${rate.total}` : '対象な�
 const result = ({ m, p }) => !['a','b'].includes(m.winner) ? '勝敗未確定' : m.winner === p.side ? '勝利' : '敗戦';
 const link = id => '?' + new URLSearchParams({ match:id });
 
-const groups = [
-  { title:'サーブ', keys:['firstIn','serveFirst','serveSecond','doubleFault'] },
-  { title:'リターン', keys:['returnFirst','returnSecond','returnDeuce','returnAd'] },
-  { title:'勝負所', keys:['breakSave','breakConvert','tiebreak'] },
-];
 const trends = [
   ['serve','return','サービスとリターン'],
   ['serveFirst','serveSecond','1st・2ndサーブ'],
@@ -26,6 +21,56 @@ function bar(key, rate, color = '') {
     <div class="player-bar-label"><span>${playerMetrics[key]}</span><strong>${percent(rate)}</strong></div>
     ${rate?.total ? `<progress aria-label="${playerMetrics[key]}" max="100" value="${ratePercent(rate)}"></progress>` : '<div class="player-empty-bar"></div>'}
     <small>${sample(rate)}</small>
+  </div>`;
+}
+
+function gauge(rate, shape = 'ring') {
+  const range = shape === 'arc' ? 180 : 360;
+  const sweep = (ratePercent(rate) ?? 0) * range / 100;
+  return `<div class="player-gauge player-gauge--${shape}" style="--sweep:${sweep}deg">
+    <strong>${percent(rate)}</strong></div>`;
+}
+
+function renderDashboard(rates) {
+  const faults = rates.doubleFault;
+  return `<div class="player-dashboard">
+    <section class="card player-stat-card">
+      <h2>サーブの安定性</h2>
+      <div class="player-stat-pair">
+        <div class="player-tile">
+          <h3>1stサーブ確率</h3>
+          ${gauge(rates.firstIn)}
+          <small>${sample(rates.firstIn)}</small>
+        </div>
+        <div class="player-tile">
+          <h3>ダブルフォルト</h3>
+          <strong class="player-big-number">${faults.total ? faults.won + '<small>本</small>' : '—'}</strong>
+          <small>${faults.total ? percent(faults) + ' · ' + sample(faults) : '対象なし'}</small>
+        </div>
+      </div>
+    </section>
+    <section class="card player-stat-card">
+      <h2>サーブ時の得点率</h2>
+      <div class="player-serve-bars">
+        ${bar('serveFirst', rates.serveFirst)}
+        ${bar('serveSecond', rates.serveSecond, 'player-cool')}
+      </div>
+    </section>
+    <section class="card player-stat-card">
+      <h2>勝負所</h2>
+      <div class="player-stat-pair">
+        <div class="player-tile">
+          <h3>ブレークポイント<br>セーブ率</h3>
+          ${gauge(rates.breakSave, 'arc')}
+          <small>${sample(rates.breakSave)}</small>
+        </div>
+        <div class="player-tile">
+          <h3>デュース時の得点率</h3>
+          ${gauge(rates.deuce, 'arc')}
+          <small>${sample(rates.deuce)}</small>
+        </div>
+      </div>
+    </section>
   </div>`;
 }
 
@@ -79,7 +124,7 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
   const team = m.teams?.[p.side] || p.side.toUpperCase();
   const kinds = new Set(entries.map(e => e.p.doubles));
   container.innerHTML = `<section class="card player-hero">
-    <div><a class="player-back" href="?view=players">← 選手一覧</a><small>${escape(team)}</small><h2>${escape(p.name)}</h2></div>
+    <div class="player-identity"><small>${escape(team)}</small><h2>${escape(p.name)}</h2></div>
     ${kinds.size > 1 ? '<label>種目<select id="player-kind"><option value="all">全種目</option><option value="single">シングルス</option><option value="double">ダブルス</option></select></label>' : ''}
     <div class="player-record" id="player-record"></div>
   </section>
@@ -105,7 +150,8 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
     if (showDoubles) notes.push('ダブルスでは本人がサーブまたはリターンを担当したポイントを集計します。');
     if (noAssignment) notes.push(`ダブルス ${noAssignment}試合に本人の担当記録がありません。`);
     if (errors) notes.push(`${errors}試合のポイントを読み込めませんでした。ページを再読み込みすると再試行できます。`);
-    find('player-analysis').innerHTML = `<section class="card player-section">
+    find('player-analysis').innerHTML = `${rates.points.total ? renderDashboard(rates) : ''}
+    <section class="card player-section">
       <h2>ポイントの集計</h2>
       <p class="note">${covered} / ${shown.length} 試合 · ${rates.points.total}ポイント。各率は全対象ポイントの合計から計算しています。${notes.join('')}</p>
       ${rates.points.total ? `<div class="player-highlights">${['points','serve','return'].map(key => bar(key,rates[key],key === 'return' ? 'player-cool' : '')).join('')}</div>` : '<p>個人スタッツを計算できる記録がありません。</p>'}
@@ -114,8 +160,11 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
       <label>表示する項目<select id="player-trend-select">${trends.map(([, ,title],i) => `<option value="${i}"${trend === i ? ' selected' : ''}>${title}</option>`).join('')}</select></label></div>
       <div id="player-trend">${trendRows(shown,trend)}</div>
     </section>
-    <section class="card player-section"><h2>得点とミスの内訳</h2><p class="note">各バーの下に「該当ポイント数 / 対象ポイント数」を表示します。</p>
-      <div class="player-breakdown">${groups.map(group => `<div><h3>${group.title}</h3>${group.keys.map(key => bar(key,rates[key],key.startsWith('return') ? 'player-cool' : '')).join('')}</div>`).join('')}</div>
+    <section class="card player-section"><h2>リターンと勝負所の内訳</h2>
+      <div class="player-breakdown">
+        <div><h3>リターン</h3>${['returnFirst','returnSecond','returnDeuce','returnAd'].map(key => bar(key,rates[key],'player-cool')).join('')}</div>
+        <div><h3>勝負所</h3>${['breakConvert','tiebreak'].map(key => bar(key,rates[key])).join('')}</div>
+      </div>
       ${comparison(rates)}
       ${aces || unforced ? `<p class="note">記録されたエース ${aces}本${unforced ? ' · アンフォースドエラー（シングルス） ' + unforced + '本' : ''}</p>` : ''}
     </section>` : ''}`;
