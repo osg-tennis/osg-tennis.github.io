@@ -35,11 +35,20 @@ const pairStats = playerMatchStats([pairError], m, pairPlayer);
 assert.equal(tracked.unforced,0);
 assert.equal(one.unforced,null);
 assert.equal(pairStats.unforced,1);
-const errors = summarizePlayer([
+const singlesErrors = summarizePlayer([
   { m,p:player,stats:tracked },
-  { m,p:pairPlayer,stats:pairStats },
   { m,p:player,stats:one },
 ]);
-assert.equal(errors.unforced,0);
-assert.equal(errors.ueMatches,1);
-console.log('選手別集計のポイント数、勝敗、勝負所、ダブルス担当を確認');
+assert.equal(singlesErrors.ueAverage,0);
+assert.equal(singlesErrors.ueMatches,1);
+const pairZero = playerMatchStats([{ ...point,ueRecorded:true }], m, pairPlayer);
+const doublesErrors = summarizePlayer([
+  { m,p:pairPlayer,stats:pairZero },
+  { m,p:pairPlayer,stats:pairStats },
+  { m,p:pairPlayer,stats:dbl },
+]);
+assert.equal(doublesErrors.unforced,1);
+assert.equal(doublesErrors.ueMatches,2);
+assert.equal(doublesErrors.ueAverage,0.5);
+assert.equal(summarizePlayer([{ m,p:player,stats:one }]).ueAverage,null);
+console.log('選手別集計のポイント数、勝敗、勝負所、ダブルス担当、エラーの試合平均を確認');

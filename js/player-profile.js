@@ -123,39 +123,70 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
   const entries = [...profileEntries].sort((a,b) => (b.m.startedAt || 0) - (a.m.startedAt || 0));
   const { m,p } = entries[0];
   const team = m.teams?.[p.side] || p.side.toUpperCase();
-  const kinds = new Set(entries.map(e => e.p.doubles));
+  const kinds = { singles: 'シングルス', doubles: 'ダブルス' };
+  const requested = new URLSearchParams(location.search).get('kind');
+  let selected = Object.hasOwn(kinds, requested) ? requested : p.doubles ? 'doubles' : 'singles';
   container.innerHTML = `<section class="card player-hero">
     <div class="player-identity"><small>${escape(team)}</small><h2>${escape(p.name)}</h2></div>
-    ${kinds.size > 1 ? '<label>種目<select id="player-kind"><option value="all">全種目</option><option value="single">シングルス</option><option value="double">ダブルス</option></select></label>' : ''}
-    <div class="player-record" id="player-record"></div>
+    <div class="tabs player-kind-tabs" role="tablist" aria-label="試合種目">
+      ${Object.entries(kinds).map(([key, label]) => `<button type="button" id="player-${key}" role="tab" data-kind="${key}" aria-controls="player-panel">${label}</button>`).join('')}
+    </div>
   </section>
-  <div class="detail" id="player-analysis"><p class="note" role="status">ポイント記録を集計しています…</p></div>
-  <section class="card"><h2>出場試合</h2><div class="mlist" id="player-history"></div></section>`;
+  <div class="detail player-panel" id="player-panel" role="tabpanel" tabindex="0">
+    <div class="player-record" id="player-record"></div>
+    <div class="detail" id="player-analysis"></div>
+    <section class="card"><h2>出場試合</h2><div class="mlist" id="player-history"></div></section>
+  </div>`;
 
   const find = id => container.querySelector('#' + id);
-  const kind = find('player-kind');
+  const tabs = [...container.querySelectorAll('.player-kind-tabs [role="tab"]')];
+  const panel = find('player-panel');
   let loaded = false;
   let trend = 0;
 
   function render() {
-    const selected = kind?.value || 'all';
-    const shown = selected === 'all' ? entries : entries.filter(e => e.p.doubles === (selected === 'double'));
-    const { rates,wins,losses,pending,covered,noAssignment,aces,unforced,ueMatches } = summarizePlayer(shown);
+    const shown = entries.filter(e => e.p.doubles === (selected === 'doubles'));
+    const analysis = find('player-analysis');
+    const record = find('player-record');
+    const history = find('player-history');
+    panel.setAttribute('aria-labelledby', 'player-' + selected);
+    for (const tab of tabs) {
+      const active = tab.dataset.kind === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+    }
+    record.hidden = history.parentElement.hidden = !shown.length;
+    if (!shown.length) {
+      analysis.innerHTML = `<section class="card"><p class="note">${kinds[selected]}の出場記録がありません。</p></section>`;
+      return;
+    }
+
+    const { rates,wins,losses,pending,covered,noAssignment,aces,unforced,ueMatches,ueAverage } = summarizePlayer(shown);
     const showDoubles = shown.some(e => e.p.doubles);
     const errors = shown.filter(e => e.failed).length;
     const marks = [[wins,'勝利'],[losses,'敗戦'],[pending,'勝敗未確定']];
-    find('player-record').innerHTML = marks.map(([n,label]) => `<div><strong>${n}</strong><span>${label}</span></div>`).join('');
-    find('player-history').innerHTML = historyRows(shown);
-    if (!loaded) return;
+    record.innerHTML = marks.map(([n,label]) => `<div><strong>${n}</strong><span>${label}</span></div>`).join('');
+    history.innerHTML = historyRows(shown);
+    if (!loaded) {
+      analysis.innerHTML = '<p class="note" role="status">ポイント記録を集計しています…</p>';
+      return;
+    }
     const notes = [];
     if (showDoubles) notes.push('ダブルスでは本人がサーブまたはリターンを担当したポイントを集計します。');
     if (noAssignment) notes.push(`ダブルス ${noAssignment}試合に本人の担当記録がありません。`);
     if (errors) notes.push(`${errors}試合のポイントを読み込めませんでした。ページを再読み込みすると再試行できます。`);
-    find('player-analysis').innerHTML = `${rates.points.total ? renderDashboard(rates) : ''}
+    analysis.innerHTML = `${rates.points.total ? renderDashboard(rates) : ''}
     <section class="card player-section">
       <h2>ポイントの集計</h2>
       <p class="note">${covered} / ${shown.length} 試合 · ${rates.points.total}ポイント。各率は全対象ポイントの合計から計算しています。${notes.join('')}</p>
-      ${rates.points.total ? `<div class="player-highlights">${['points','serve','return'].map(key => bar(key,rates[key],key === 'return' ? 'player-cool' : '')).join('')}</div>` : '<p>個人スタッツを計算できる記録がありません。</p>'}
+      <div class="player-highlights">
+        ${rates.points.total ? ['points','serve','return'].map(key => bar(key,rates[key],key === 'return' ? 'player-cool' : '')).join('') : ''}
+        <div class="player-average-error">
+          <div class="player-bar-label"><span>アンフォースドエラー${showDoubles ? '（ペア）' : ''}</span>
+            <strong>${ueAverage == null ? '—' : format.format(ueAverage) + '本 / 試合'}</strong></div>
+          <small>${ueMatches ? '合計 ' + unforced + '本 · 記録あり ' + ueMatches + '試合' : '対象となる記録なし'}</small>
+        </div>
+      </div>
     </section>${rates.points.total ? `<section class="card player-section">
       <div class="player-chart-head"><div><h2>試合ごとの推移</h2><p class="note">直近${Math.min(covered,12)}試合を古い順に表示</p></div>
       <label>表示する項目<select id="player-trend-select">${trends.map(([, ,title],i) => `<option value="${i}"${trend === i ? ' selected' : ''}>${title}</option>`).join('')}</select></label></div>
@@ -168,7 +199,6 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
       </div>
       ${comparison(rates)}
       ${aces ? `<p class="note">記録されたエース ${aces}本</p>` : ''}
-      ${ueMatches ? `<p class="note">アンフォースドエラー（シングルス） <strong>${unforced}本</strong> · 記録あり ${ueMatches}試合</p>` : ''}
     </section>` : ''}`;
 
     const selector = find('player-trend-select');
@@ -178,7 +208,23 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
     };
   }
 
-  if (kind) kind.onchange = render;
+  function selectKind(tab) {
+    selected = tab.dataset.kind;
+    const url = new URL(location.href);
+    url.searchParams.set('kind', selected);
+    history.replaceState(null, '', url);
+    render();
+  }
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => selectKind(tab);
+    tab.onkeydown = event => {
+      const target = { ArrowLeft: 1 - i, ArrowRight: 1 - i, Home: 0, End: 1 }[event.key];
+      if (target == null) return;
+      event.preventDefault();
+      tabs[target].focus();
+      selectKind(tabs[target]);
+    };
+  });
   render();
   for (let i = 0; i < entries.length; i += 6) {
     await Promise.all(entries.slice(i,i+6).map(async e => {

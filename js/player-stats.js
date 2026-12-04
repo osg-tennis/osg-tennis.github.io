@@ -72,7 +72,7 @@ export function summarizePlayer(entries) {
     if (stats.rates.points.total) covered++;
     else if (stats.recorded && p.doubles) noAssignment++;
     aces += stats.aces;
-    if (!p.doubles && stats.unforced != null) {
+    if (stats.unforced != null) {
       unforced += stats.unforced;
       ueMatches++;
     }
@@ -81,7 +81,8 @@ export function summarizePlayer(entries) {
       rates[key].total += stats.rates[key].total;
     }
   }
-  return { rates, wins, losses, pending: entries.length - wins - losses, aces, unforced, ueMatches, covered, noAssignment };
+  const ueAverage = ueMatches ? unforced / ueMatches : null;
+  return { rates, wins, losses, pending: entries.length - wins - losses, aces, unforced, ueMatches, ueAverage, covered, noAssignment };
 }
 
 export const ratePercent = rate => rate?.total ? 100 * rate.won / rate.total : null;
