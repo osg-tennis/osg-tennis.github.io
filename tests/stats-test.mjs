@@ -280,6 +280,13 @@ const cell = (rows, label) => rows.find(r => r[0] === label);
   const r = analyse([point], meta({ueRec:true}));
   ok(r.stats.a.ue === 1 && r.stats.b.won === 1, 'エラーは失点側、ポイントは相手側に記録');
   ok(panelRows([point], meta({ueRec:false})).some(row => row[0] === 'アンフォースドエラー'), '途中で記録を切っても既存のエラーを表示');
+  const normal = { ...point, ue:false, set:1 };
+  const row = (points, rules, set) => panelRows(points, { ...meta(rules), set }).find(([name]) => name === 'アンフォースドエラー');
+  ok(!row([normal], {ueRec:false}), '記録を使っていない試合は項目が出ない');
+  ok(row([normal], {ueRec:true})?.slice(1).join('-') === '0-0', '記録ありでエラーが無い場合も0を表示する');
+  ok(row([point,normal], {ueRec:false}, 1)?.slice(1).join('-') === '0-0', 'エラーが別セットでも行を表示する');
+  ok(row([{ ...normal,ueRecorded:true }], {ueRec:false})?.slice(1).join('-') === '0-0', '記録をオフにした後も0を表示する');
+
 }
 
 console.log(fail?`\n${fail} 件 失敗`:"\nすべて成功");

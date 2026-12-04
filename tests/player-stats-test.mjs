@@ -28,4 +28,18 @@ assert.deepEqual(dbl.rates.tiebreak,{ won:1,total:1 });
 assert.deepEqual(dbl.rates.deuce,{ won:0,total:0 });
 assert.deepEqual(dbl.rates.breakConvert,{ won:0,total:0 });
 assert.equal(ratePercent(dbl.rates.serve),null);
+const tracked = playerMatchStats([{ ...point,ueRecorded:true }], m, player);
+const pairError = { ...point,w:'b',ue:true,sp:1 };
+const pairPlayer = { ...player,doubles:true };
+const pairStats = playerMatchStats([pairError], m, pairPlayer);
+assert.equal(tracked.unforced,0);
+assert.equal(one.unforced,null);
+assert.equal(pairStats.unforced,1);
+const errors = summarizePlayer([
+  { m,p:player,stats:tracked },
+  { m,p:pairPlayer,stats:pairStats },
+  { m,p:player,stats:one },
+]);
+assert.equal(errors.unforced,0);
+assert.equal(errors.ueMatches,1);
 console.log('選手別集計のポイント数、勝敗、勝負所、ダブルス担当を確認');

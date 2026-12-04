@@ -8,6 +8,8 @@
      sv  1 … ファーストサーブが入った / 2 … セカンドサーブ
      df  ダブルフォルトなら true
      ace サービスエース（相手がラケットに当てられなかった）なら true
+     ue アンフォースドエラーがあれば true
+     ueRecorded アンフォースドエラーの記録を有効にしていたポイントなら true
      svp サービスポイント（当てたが返せなかった）なら true。ace とは排他
      set 何セット目（0始まり）
      ga,gb ポイント開始時のゲームカウント
@@ -343,6 +345,10 @@ export function setLabel(set) {
    映像の上で一目で読める量に絞る。表示は js/parts.js が行う。 */
 /* ポイントがまだ1つも無くても、6行そのままを「–」で返す。
    こうしないと「スタッツを出す」を押しても画面に何も出ず、壊れたように見える。 */
+export function hasUnforcedErrorTracking(points, meta) {
+  return Boolean(meta?.rules?.ueRec || points.some(point => point?.ueRecorded || point?.ue));
+}
+
 export function panelRows(points, meta) {
   /* meta.set があれば、そのセットだけを集計する（-1 や未指定なら全体） */
   const r = analyse(pointsOfSet(points || [], meta && meta.set), meta);
@@ -359,7 +365,7 @@ export function panelRows(points, meta) {
     rows.push(['サービスエース', String(A.serve.ace), String(B.serve.ace)]);
     rows.push(['サービスポイント', String(A.serve.svp), String(B.serve.svp)]);
   }
-  if (meta?.rules?.ueRec || A.ue || B.ue) rows.push(['アンフォースドエラー', String(A.ue), String(B.ue)]);
+  if (hasUnforcedErrorTracking(points || [], meta)) rows.push(['アンフォースドエラー', String(A.ue), String(B.ue)]);
   rows.push(
     ['ダブルフォルト', String(A.serve.df), String(B.serve.df)],
     ['ブレークポイント', `${A.bp.converted} / ${A.bp.chances}`, `${B.bp.converted} / ${B.bp.chances}`],

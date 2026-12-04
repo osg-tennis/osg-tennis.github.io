@@ -114,6 +114,7 @@ function historyRows(entries) {
       <small>${date(m.startedAt)}　${escape(m.code)}　${result(e)}</small>
       <b>${escape(name || '対戦相手未登録')}</b>
       <small>${escape(m.score || '')}　${failed ? 'ポイント読み込み失敗' : stats?.rates.points.total ? stats.rates.points.total + 'ポイント集計' : '集計できるポイントなし'}</small>
+      ${stats?.unforced != null ? `<small>アンフォースドエラー${p.doubles ? '（ペア）' : ''} ${stats.unforced}本</small>` : ''}
       </div><span>試合詳細 →</span></a>`;
   }).join('') || '<p class="note">対象の試合がありません。</p>';
 }
@@ -139,7 +140,7 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
   function render() {
     const selected = kind?.value || 'all';
     const shown = selected === 'all' ? entries : entries.filter(e => e.p.doubles === (selected === 'double'));
-    const { rates,wins,losses,pending,covered,noAssignment,aces,unforced } = summarizePlayer(shown);
+    const { rates,wins,losses,pending,covered,noAssignment,aces,unforced,ueMatches } = summarizePlayer(shown);
     const showDoubles = shown.some(e => e.p.doubles);
     const errors = shown.filter(e => e.failed).length;
     const marks = [[wins,'勝利'],[losses,'敗戦'],[pending,'勝敗未確定']];
@@ -166,7 +167,8 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
         <div><h3>勝負所</h3>${['breakConvert','tiebreak'].map(key => bar(key,rates[key])).join('')}</div>
       </div>
       ${comparison(rates)}
-      ${aces || unforced ? `<p class="note">記録されたエース ${aces}本${unforced ? ' · アンフォースドエラー（シングルス） ' + unforced + '本' : ''}</p>` : ''}
+      ${aces ? `<p class="note">記録されたエース ${aces}本</p>` : ''}
+      ${ueMatches ? `<p class="note">アンフォースドエラー（シングルス） <strong>${unforced}本</strong> · 記録あり ${ueMatches}試合</p>` : ''}
     </section>` : ''}`;
 
     const selector = find('player-trend-select');

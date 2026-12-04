@@ -5,7 +5,7 @@
 
    画面表示と画像保存は同じ buildSheet() の結果を使うので、内容がずれない。 */
 
-import { analyse, momentum, toCsv, dblLabel, fixDoubles, setCount, pointsOfSet, setLabel, panelRows } from './stats.js';
+import { analyse, momentum, toCsv, dblLabel, fixDoubles, setCount, pointsOfSet, setLabel, panelRows, hasUnforcedErrorTracking } from './stats.js';
 
 /* 画像を作るときに書体が揃っているよう、先に読み込んでおく */
 if (document.fonts && document.fonts.ready) document.fonts.ready.catch(() => {});
@@ -17,7 +17,7 @@ const p = v => (v == null ? '–' : v + '%');
 /* ---------- 集計結果を「見出し＋行」の形に整える ----------
    画面表示と画像保存の両方がこれを使うので、内容がずれない。
    better … どちらが良いかの判定（'high' は大きいほど良い、'low' は小さいほど良い） */
-function buildSheet(r, meta) {
+function buildSheet(r, meta, showUnforced) {
   const A = r.stats.a, B = r.stats.b;
   const secs = [
     {
@@ -34,7 +34,6 @@ function buildSheet(r, meta) {
               ['サービスポイント', n(A.serve.svp), n(B.serve.svp), 'high'],
             ]
           : []),
-        ...(meta?.rules?.ueRec || A.ue || B.ue ? [['アンフォースドエラー', n(A.ue), n(B.ue), 'low']] : []),
         ['ダブルフォルト', n(A.serve.df), n(B.serve.df), 'low'],
         ['サーブを打った数', n(A.serve.total), n(B.serve.total), null],
       ],
@@ -76,6 +75,10 @@ function buildSheet(r, meta) {
       ],
     },
   ];
+
+  if (showUnforced) {
+    secs.splice(2, 0, { title: 'ミス', rows: [['アンフォースドエラー', n(A.ue), n(B.ue), 'low']] });
+  }
 
   // ダブルスのときは、4人を横並びにした表を1つ足す（スマホでも1画面に収めるため）
   if (r.players) {
@@ -150,7 +153,7 @@ export function renderSheet(root, allPoints, meta, opts = {}) {
   const set = opts.set == null ? -1 : Number(opts.set);
   const points = pointsOfSet(full, set);
   const r = analyse(points, meta);
-  const secs = buildSheet(r, meta);
+  const secs = buildSheet(r, meta, hasUnforcedErrorTracking(full, meta));
   const A = r.stats.a, B = r.stats.b;
   const na = (meta.players && meta.players.a) || (meta.teams && meta.teams.a) || 'A';
   const nb = (meta.players && meta.players.b) || (meta.teams && meta.teams.b) || 'B';
@@ -242,7 +245,7 @@ export function renderSheet(root, allPoints, meta, opts = {}) {
     download(new Blob(['﻿' + toCsv(points, meta)], { type: 'text/csv;charset=utf-8' }), `${meta.id || 'match'}.csv`);
   };
   q('#png').onclick = () => savePng(root, secs, r, meta, na, nb, points);
-  q('#story').onclick = () => saveStory(root, r, meta, na, nb, points, set);
+  q('#story').onclick = () => saveStory(root, r, meta, na, nb, points, set, full);
   if (opts.onPick) q('#pick2').onclick = opts.onPick;
   if (opts.shareUrl) {
     q('#share').onclick = async () => {
@@ -557,7 +560,7 @@ function showImage(blob, name) {
    1080×1920（9:16）。上下およそ250pxはインスタ側のボタンが重なるので、
    中身はその内側に収める。
    いま見ているセットの数字をそのまま使う（全体なら全体）。 */
-async function saveStory(root, r, meta, na, nb, points, set) {
+async function saveStory(root, r, meta, na, nb, points, set, full) {
   const btn = root.querySelector('#story');
   btn.disabled = true;
   const label = btn.textContent;
@@ -664,7 +667,7 @@ async function saveStory(root, r, meta, na, nb, points, set) {
     y += 54;
 
     /* スタッツ。いま見ているセットの数字をそのまま使う */
-    const rows = panelRows(points, { teams: meta.teams, rules: meta.rules, dbl: meta.dbl });
+    const rows = panelRows(full, { ...meta, set });
     center(set >= 0 ? `SET ${set + 1} STATS` : 'MATCH STATS', y, ACCENT, 800, 32, 'nm');
     y += 56;
 

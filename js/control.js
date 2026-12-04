@@ -777,6 +777,7 @@ function pointRecord(before, side, df, tag) {
   if (before.tb) rec.tb = true;
   if (before.mtb) rec.mtb = true;
   if (df) rec.df = true;
+  if (st.rules.ueRec) rec.ueRecorded = true;
   if (tag === 'ue') rec.ue = true;
   if (tag === 'ace') rec.ace = true;
   else if (tag === 'svp') rec.svp = true;

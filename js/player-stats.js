@@ -1,5 +1,5 @@
 /* 選手別の分析に使う分子と分母。ダブルスでは担当が分かるポイントだけを集計する。 */
-import { courtSide, fixDoubles, OTHER, winsGameIf } from './stats.js';
+import { courtSide, fixDoubles, hasUnforcedErrorTracking, OTHER, winsGameIf } from './stats.js';
 
 export const playerMetrics = {
   points: 'サーブ・リターン担当時の得点率',
@@ -32,6 +32,7 @@ export function playerMatchStats(points, match, player) {
 
   for (const point of fixDoubles(points.filter(p => p && validSide(p.w) && validSide(p.s)))) {
     recorded++;
+    if (point.ue && point.w !== player.side) unforced++;
     const serving = point.s === player.side;
     if (player.doubles && (serving ? point.sp : point.rp) !== player.index) continue;
     const won = point.w === player.side;
@@ -49,7 +50,6 @@ export function playerMatchStats(points, match, player) {
     } else if (Number.isInteger(point.pa) && Number.isInteger(point.pb)) {
       keep(courtSide(point) === 'deuce' ? 'returnDeuce' : 'returnAd', won);
     }
-    if (!player.doubles && point.ue && !won) unforced++;
     if (point.tb) {
       keep('tiebreak', won);
       continue;
@@ -59,12 +59,12 @@ export function playerMatchStats(points, match, player) {
       keep(serving ? 'breakSave' : 'breakConvert', won);
     }
   }
-  return { rates, recorded, aces, unforced };
+  return { rates, recorded, aces, unforced: recorded && hasUnforcedErrorTracking(points, match) ? unforced : null };
 }
 
 export function summarizePlayer(entries) {
   const rates = blank();
-  let wins = 0, losses = 0, aces = 0, unforced = 0, covered = 0, noAssignment = 0;
+  let wins = 0, losses = 0, aces = 0, unforced = 0, ueMatches = 0, covered = 0, noAssignment = 0;
   for (const { m, p, stats } of entries) {
     if (m.winner === p.side) wins++;
     else if (validSide(m.winner)) losses++;
@@ -72,13 +72,16 @@ export function summarizePlayer(entries) {
     if (stats.rates.points.total) covered++;
     else if (stats.recorded && p.doubles) noAssignment++;
     aces += stats.aces;
-    unforced += stats.unforced;
+    if (!p.doubles && stats.unforced != null) {
+      unforced += stats.unforced;
+      ueMatches++;
+    }
     for (const key of Object.keys(rates)) {
       rates[key].won += stats.rates[key].won;
       rates[key].total += stats.rates[key].total;
     }
   }
-  return { rates, wins, losses, pending: entries.length - wins - losses, aces, unforced, covered, noAssignment };
+  return { rates, wins, losses, pending: entries.length - wins - losses, aces, unforced, ueMatches, covered, noAssignment };
 }
 
 export const ratePercent = rate => rate?.total ? 100 * rate.won / rate.total : null;
