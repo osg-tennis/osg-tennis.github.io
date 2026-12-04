@@ -6,7 +6,7 @@ const date = timestamp => timestamp ? new Date(timestamp).toLocaleDateString('ja
 const format = new Intl.NumberFormat('ja-JP', { maximumFractionDigits:1 });
 const percent = rate => rate?.total ? format.format(ratePercent(rate)) + '%' : '—';
 const sample = rate => rate?.total ? `${rate.won} / ${rate.total}` : '対象なし';
-const result = ({ m, p }) => !['a','b'].includes(m.winner) ? '勝敗未確定' : m.winner === p.side ? '勝利' : '敗戦';
+const result = ({ m, p }) => m.winner === p.side ? '勝利' : '敗戦';
 const link = id => '?' + new URLSearchParams({ match:id });
 
 const trends = [
@@ -161,10 +161,10 @@ export async function renderPlayerProfile(container, profileEntries, fetchPoints
       return;
     }
 
-    const { rates,wins,losses,pending,covered,noAssignment,aces,unforced,ueMatches,ueAverage } = summarizePlayer(shown);
+    const { rates,wins,losses,covered,noAssignment,aces,unforced,ueMatches,ueAverage } = summarizePlayer(shown);
     const showDoubles = shown.some(e => e.p.doubles);
     const errors = shown.filter(e => e.failed).length;
-    const marks = [[wins,'勝利'],[losses,'敗戦'],[pending,'勝敗未確定']];
+    const marks = [[wins,'勝利'],[losses,'敗戦']];
     record.innerHTML = marks.map(([n,label]) => `<div><strong>${n}</strong><span>${label}</span></div>`).join('');
     history.innerHTML = historyRows(shown);
     if (!loaded) {

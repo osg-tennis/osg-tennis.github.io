@@ -220,7 +220,7 @@ export function renderSheet(root, allPoints, meta, opts = {}) {
       </div>` : ''}
 
       <div class="sum">
-        <div><span>${set >= 0 ? '表示中' : 'スコア'}</span><b>${esc(set >= 0 ? setLabel(set) : (meta.score || '記録中'))}</b></div>
+        <div><span>${set >= 0 ? '表示中' : 'スコア'}</span><b>${esc(set >= 0 ? setLabel(set) : (meta.score || '試合終了'))}</b></div>
         <div><span>時間</span><b>${r.minutes != null ? r.minutes + '分' : '–'}</b></div>
         <div><span>ポイント</span><b>${A.won}-${B.won}</b></div>
         <div><span>ゲーム</span><b>${r.games.length}</b></div>
@@ -252,7 +252,7 @@ export function renderSheet(root, allPoints, meta, opts = {}) {
       const b = q('#share');
       // URL だけでなく要約も入れる。LINE などに貼ると、カードの上に結果が文字で出る
       const summary = [
-        `${na} vs ${nb}　${meta.score || '記録中'}`,
+        `${na} vs ${nb}　${meta.score || '試合終了'}`,
         `ポイント ${A.won}-${B.won}　${r.games.length}ゲーム${r.minutes != null ? '　' + r.minutes + '分' : ''}`,
         opts.shareUrl,
       ].join('\n');
@@ -355,7 +355,7 @@ async function savePng(root, secs, r, meta, na, nb, points) {
     y += 36;
     g.fillStyle = MUTE;
     g.font = jp(500);
-    g.fillText(`${meta.code || ''} ${meta.courtName || ''}　${meta.score || '記録中'}`.trim(), PAD, y + 8);
+    g.fillText(`${meta.code || ''} ${meta.courtName || ''}　${meta.score || '試合終了'}`.trim(), PAD, y + 8);
     y += 36;
 
     // サマリー
@@ -649,7 +649,7 @@ async function saveStory(root, r, meta, na, nb, points, set, full) {
     y += 130;
 
     /* スコア */
-    center(meta.score || '記録中', y, INK, 800, 92, 'nm');
+    center(meta.score || '試合終了', y, INK, 800, 92, 'nm');
     y += 70;
     if (meta.winner) {
       const w = meta.winner === 'a' ? (meta.teams && meta.teams.a) : (meta.teams && meta.teams.b);

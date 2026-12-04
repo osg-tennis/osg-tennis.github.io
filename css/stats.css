@@ -135,7 +135,7 @@ body.share .layout{grid-template-columns:minmax(0,1fr)}
 .player-identity{border-inline-start:3px solid var(--u-accent);padding-inline-start:12px}
 .player-match-link{text-decoration:none;color:var(--u-ink)}
 .player-match-link:hover{text-decoration:underline}
-.player-record{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.player-record{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .player-record > div,.player-highlights > div,.player-breakdown > div{padding:14px;background:var(--u-card-2);border-radius:var(--u-r);min-width:0}
 .player-record strong{display:block;font-size:clamp(24px,4vw,38px);line-height:1.1;font-variant-numeric:tabular-nums}
 .player-record > div:first-child strong{color:var(--u-accent)}

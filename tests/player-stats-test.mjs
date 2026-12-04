@@ -7,16 +7,17 @@ const point = { s:'a', w:'a', sv:1, set:0, ga:0, gb:0, pa:3, pb:3 };
 
 const one = playerMatchStats([point], m, player);
 const many = playerMatchStats(Array(9).fill({ ...point,w:'b',sv:2,df:true }), m, player);
-const { rates,wins,losses,pending } = summarizePlayer([
+const { rates,wins,losses } = summarizePlayer([
   { m,p:player,stats:one },
   { m:{ ...m,winner:'b' },p:player,stats:many },
-  { m:{},p:player },
+  { m:{},p:player,stats:many },
+  { m:{ endedAt:Date.now() },p:player,stats:many },
 ]);
 assert.equal(ratePercent(rates.serve),10);
 assert.deepEqual(rates.breakSave,{ won:1,total:10 });
 assert.deepEqual(rates.deuce,{ won:1,total:10 });
 assert.deepEqual(rates.doubleFault,{ won:9,total:10 });
-assert.deepEqual([wins,losses,pending],[1,1,1]);
+assert.deepEqual([wins,losses],[1,1]);
 
 const dbl = playerMatchStats([
   { ...point,sp:1 },

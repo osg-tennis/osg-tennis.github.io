@@ -1,5 +1,5 @@
 /* 選手別の分析に使う分子と分母。ダブルスでは担当が分かるポイントだけを集計する。 */
-import { courtSide, fixDoubles, hasUnforcedErrorTracking, OTHER, winsGameIf } from './stats.js';
+import { courtSide, fixDoubles, hasUnforcedErrorTracking, isFinishedMatch, OTHER, winsGameIf } from './stats.js';
 
 export const playerMetrics = {
   points: 'サーブ・リターン担当時の得点率',
@@ -66,8 +66,9 @@ export function summarizePlayer(entries) {
   const rates = blank();
   let wins = 0, losses = 0, aces = 0, unforced = 0, ueMatches = 0, covered = 0, noAssignment = 0;
   for (const { m, p, stats } of entries) {
+    if (!isFinishedMatch(m)) continue;
     if (m.winner === p.side) wins++;
-    else if (validSide(m.winner)) losses++;
+    else losses++;
     if (!stats) continue;
     if (stats.rates.points.total) covered++;
     else if (stats.recorded && p.doubles) noAssignment++;
@@ -82,7 +83,7 @@ export function summarizePlayer(entries) {
     }
   }
   const ueAverage = ueMatches ? unforced / ueMatches : null;
-  return { rates, wins, losses, pending: entries.length - wins - losses, aces, unforced, ueMatches, ueAverage, covered, noAssignment };
+  return { rates, wins, losses, aces, unforced, ueMatches, ueAverage, covered, noAssignment };
 }
 
 export const ratePercent = rate => rate?.total ? 100 * rate.won / rate.total : null;
